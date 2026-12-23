@@ -99,7 +99,9 @@ The long-term standalone goal does **not** mean that macOS will run natively on 
 - [ ] Bring up basic display, keyboard, storage, and network support on the target hardware.
 - [ ] Start the DarwinOS user interface and persist basic system settings.
 - [ ] Start and control a minimal test VM from the standalone host.
-- [ ] Add automated image-build, structural-validation, and boot-artifact tests to free CI where feasible; keep physical hardware tests separate.
+- [x] Add a manual Debian 13 live-image build and structural-validation workflow to free CI; keep physical hardware tests separate. See [standalone-image-pipeline.md](standalone-image-pipeline.md).
+- [ ] Add DarwinOS application packaging and automatic startup to the standalone image.
+- [ ] Add QEMU/TCG boot smoke test for the generated host image.
 
 ### Milestone 0.11 — Standalone macOS VM runtime
 - [ ] Port or implement the QEMU runtime backend for the selected standalone host.
