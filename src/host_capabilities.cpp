@@ -156,6 +156,12 @@ HostCapabilities HostCapabilities::detect()
                                     QStringLiteral("help")}, 1500, 2000);
         result.qemuWHPXSupported =
             accelerators.contains(QStringLiteral("whpx"), Qt::CaseInsensitive);
+
+        // Query the CPU models supported by this exact QEMU binary. This is
+        // diagnostic only: it does not change the VM's selected CPU model.
+        result.qemuCpuHelp = runProcessProbe(
+            result.qemuExecutable, {QStringLiteral("-cpu"), QStringLiteral("help")},
+            1500, 3000);
     }
 
     return result;
@@ -209,6 +215,14 @@ QString HostCapabilities::summary() const
         result += QStringLiteral("\nWHPX support in QEMU build: %1")
                       .arg(qemuWHPXSupported ? QStringLiteral("yes")
                                              : QStringLiteral("not detected"));
+        if (!qemuCpuHelp.isEmpty()) {
+            const QStringList cpuHelpLines =
+                qemuCpuHelp.split(QLatin1Char('\\n'), Qt::SkipEmptyParts);
+            result += QStringLiteral("\nQEMU CPU model list (first 12 lines):\n%1")
+                          .arg(cpuHelpLines.mid(0, 12).join(QLatin1Char('\\n')));
+        } else {
+            result += QStringLiteral("\nQEMU CPU model list: unavailable");
+        }
     } else {
         result += QStringLiteral("qemu-system-x86_64 not found or could not be started.");
     }
