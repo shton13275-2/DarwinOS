@@ -341,6 +341,21 @@ private slots:
         file.remove();
     }
 
+    void lifecycleControllerReconcilesExitedBackendBeforeRestart()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        QString error;
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        backend.completeStart(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+
+        backend.states.insert(config.id, VmRuntimeState::Stopped);
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+    }
+
     void lifecycleControllerCoordinatesAsyncStartAndStop()
     {
         std::fprintf(stderr, "[TEST-SLOT] lifecycleControllerCoordinatesAsyncStartAndStop\n");
