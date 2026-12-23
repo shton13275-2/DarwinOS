@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest build for this branch; stale runs waste CI time.
+concurrency:
+  group: darwinos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
