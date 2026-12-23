@@ -58,8 +58,22 @@
 - [ ] Verify the installer ISO boots and displays the macOS installer.
 - [ ] Verify macOS installation and first boot on the target host.
 
-## Longer-term research
-- [ ] Document hardware and host compatibility before attempting macOS integration.
+## Milestone 0.7 — QEMU runtime and boot media
+- [x] Launch QEMU asynchronously and manage it through QMP.
+- [x] Keep process state separate from guest-boot verification.
+- [x] Configure OVMF code/variables, OpenCore, and a writable qcow2 system disk.
+- [x] Attach an optional macOS installer ISO in the intended boot order.
+- [x] Prepare per-VM OVMF variables and qcow2 storage without overwriting existing files.
+- [x] Add graphical display, USB keyboard/tablet, and user-mode networking for configured guests.
+- [x] Validate configured boot assets before QEMU launch.
+- [ ] Verify OpenCore picker, macOS 26 installer, installation, and first boot on the target Windows PC.
+
+## Milestone 0.8 — Host-specific boot validation
+- [ ] Record the actual Windows edition, CPU model/features, RAM, free storage, and QEMU version.
+- [ ] Validate WHPX acceleration with the selected CPU feature profile.
+- [ ] Verify the supplied OpenCore, VirtualSMC, and Lilu versions against macOS 26.
+- [ ] Capture and document the first successful macOS 26 boot and installer workflow.
+- [ ] Reassess macOS 27+ only after macOS 26 first boot is confirmed.
 
 ## Non-goals
 - Reimplementing Apple's boot security or bypassing platform protections.
