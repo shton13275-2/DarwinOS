@@ -94,4 +94,6 @@ Use an `ocvalidate` executable from the exact same OpenCore release as the EFI c
 
 When a config.plist is parsed, the validator also reports structural diagnostics for the main OpenCore sections, duplicate ACPI/kext/driver paths, and enabled-entry counts. For example, an ACPI -> Add list whose entries are all disabled is reported as a warning, not an automatic failure: whether those entries should be enabled depends on the target hardware and configuration.
 
+For the macOS 26 Recovery path, it also reports whether OpenRuntime.efi and an HFS+ driver (HfsPlus.efi or OpenHfsPlus.efi) are enabled, whether VirtualSMC.kext and its Lilu dependency are enabled, and whether a SystemProductName is configured. These are readiness hints only: the validator cannot establish that the actual binaries match the OpenCore release, that the SMBIOS choice matches the selected QEMU CPU, or that the guest will boot. The report only states whether SystemProductName is present and never emits its value or any PlatformInfo identifiers.
+
 Warnings do not fail the validation command; malformed plist data and failed schema validation still do. The JSON summary includes counts and an explicit `platformInfoIdentifiersRedacted` flag. It never copies PlatformInfo serial numbers, MLB, ROM, or UUID values into the report. The validator is diagnostic only and does not modify config.plist.
