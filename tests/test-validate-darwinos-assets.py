@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).with_name("validate-darwinos-assets.py")
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "validate-darwinos-assets.py"
 SPEC = importlib.util.spec_from_file_location("asset_validator", SCRIPT)
 validator = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(validator)
