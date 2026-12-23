@@ -67,3 +67,6 @@ ctest --test-dir build -C Release --output-on-failure
 - Actions: https://github.com/shton13275-2/DarwinOS/actions
 
 Pre-boot asset validation is available through `scripts/validate-darwinos-assets.py`. It checks the OpenCore EFI layout, parses `config.plist`, verifies referenced drivers/enabled kext directories, and checks for the macOS Recovery image/chunklist pair. CI tests the validator with synthetic fixtures; private EFI/Recovery assets are not uploaded or required.
+
+
+OpenCore schema validation is available by passing the matching release's `ocvalidate` executable with `--ocvalidate` to `scripts/validate-darwinos-assets.py`. CI also smoke-tests the official OpenCore 1.0.8 validator against its bundled sample configuration; this does not substitute for validating a user's private EFI.
