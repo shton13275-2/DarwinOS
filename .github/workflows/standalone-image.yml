@@ -1,0 +1,93 @@
+name: Standalone Linux Image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-standalone-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debian-live-image:
+    name: Build Debian 13 UEFI live image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install live-build tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            live-build debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
+            qemu-system-x86
+
+      - name: Configure Debian 13 live system
+        run: |
+          mkdir -p standalone/live-build/config/package-lists
+          cat > standalone/live-build/config/package-lists/darwinos-host.list.chroot <<'EOF'
+          systemd-sysv
+          linux-image-amd64
+          firmware-linux
+          firmware-misc-nonfree
+          sudo
+          network-manager
+          openssh-client
+          qemu-system-x86
+          qemu-utils
+          ovmf
+          qt6-base-dev
+          xserver-xorg
+          xinit
+          openbox
+          dbus-x11
+          pciutils
+          usbutils
+          EOF
+          cd standalone/live-build
+          sudo lb config \
+            --distribution trixie \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --bootloaders "grub-efi" \
+            --debian-installer false \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --apt-recommends false \
+            --iso-application "DarwinOS Host Prototype" \
+            --iso-volume "DARWINOS_HOST" \
+            --bootappend-live "boot=live components"
+
+      - name: Build ISO
+        run: |
+          cd standalone/live-build
+          sudo lb build
+          mkdir -p ../../dist
+          image="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$image"
+          sudo cp "$image" ../../dist/DarwinOS-Debian13-host-prototype-amd64.iso
+          sudo chown "$USER":"$USER" ../../dist/DarwinOS-Debian13-host-prototype-amd64.iso
+
+      - name: Validate ISO structure and checksum
+        run: |
+          set -euo pipefail
+          iso="dist/DarwinOS-Debian13-host-prototype-amd64.iso"
+          test -s "$iso"
+          xorriso -indev "$iso" -report_el_torito as_mkisofs > dist/boot-catalog.txt
+          grep -qi 'UEFI' dist/boot-catalog.txt
+          xorriso -indev "$iso" -find / -type f -print > dist/iso-file-list.txt
+          grep -Eiq '(^|/)EFI/BOOT/BOOTX64\.EFI$' dist/iso-file-list.txt
+          sha256sum "$iso" | tee dist/SHA256SUMS
+          qemu-system-x86_64 --version | head -n 1
+
+      - name: Upload standalone host prototype
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-Debian13-host-prototype-amd64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
