@@ -1,6 +1,7 @@
 #include "config_store.h"
 #include "virtualization_backend.h"
 #include "vm_lifecycle_controller.h"
+#include "host_capabilities.h"
 
 #include <QApplication>
 #include <QDialog>
@@ -120,6 +121,9 @@ int main(int argc, char *argv[])
 
     auto *subtitle = new QLabel(
         QStringLiteral("Manage virtual machine configurations"), central);
+    const HostCapabilities hostCapabilities = HostCapabilities::detect();
+    auto *hostStatus = new QLabel(hostCapabilities.summary(), central);
+    hostStatus->setWordWrap(true);
     auto *vmList = new QListWidget(central);
     vmList->setMinimumHeight(180);
     auto *status = new QLabel(central);
@@ -142,6 +146,7 @@ int main(int argc, char *argv[])
 
     layout->addWidget(title);
     layout->addWidget(subtitle);
+    layout->addWidget(hostStatus);
     layout->addWidget(vmList, 1);
     layout->addLayout(manageButtons);
     layout->addWidget(status);
