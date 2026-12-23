@@ -60,7 +60,7 @@ bool VmLifecycleController::start(const VmConfig &config, QString *error)
         if (error) *error = QStringLiteral("The backend reports that this VM is already running.");
         return false;
     }
-    return beginOperation(config.id, false, error);
+    return beginOperation(config, false, error);
 }
 
 bool VmLifecycleController::stop(const QString &vmId, QString *error)
@@ -76,7 +76,7 @@ bool VmLifecycleController::stop(const QString &vmId, QString *error)
         if (error) *error = QStringLiteral("The VM is not known to be running.");
         return false;
     }
-    return beginOperation(vmId, true, error);
+    VmConfig config;\n    config.id = vmId;\n    return beginOperation(config, true, error);
 }
 
 bool VmLifecycleController::beginOperation(const QString &vmId, bool stopping,
