@@ -136,6 +136,7 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("qemu-xhci,id=usb")));
         QVERIFY(args.contains(QStringLiteral("usb-kbd,bus=usb.0")));
         QVERIFY(args.contains(QStringLiteral("usb-tablet,bus=usb.0")));
+        QVERIFY(!args.contains(QStringLiteral("isa-applesmc")));
         QVERIFY(!args.contains(QStringLiteral("ich9-ahci,id=sata")));
         const int netdevIndex = args.indexOf(QStringLiteral("-netdev"));
         QVERIFY(netdevIndex >= 0);
