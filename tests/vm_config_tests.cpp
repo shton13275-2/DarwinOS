@@ -481,22 +481,41 @@ private slots:
         QVERIFY(!RuntimeStateStore::saveAll({record, record}, &error));
         QVERIFY(!error.isEmpty());
     }
-    void hostCapabilitySummaryIsUseful()
+    void whpxFeatureStateParserRecognizesEnabledDisabledAndUnknown()
     {
-        const HostCapabilities host = HostCapabilities::detect();
-        QVERIFY(!host.operatingSystem.isEmpty());
-        QVERIFY(!host.architecture.isEmpty());
+        QCOMPARE(parseWHPXFeatureState(
+                     QStringLiteral("Feature Name : HypervisorPlatform\\nState : Enabled")),
+                 WHPXFeatureState::Enabled);
+        QCOMPARE(parseWHPXFeatureState(
+                     QStringLiteral("Feature Name : HypervisorPlatform\\nState : Disabled")),
+                 WHPXFeatureState::Disabled);
+        QCOMPARE(parseWHPXFeatureState(
+                     QStringLiteral("Error: access denied")),
+                 WHPXFeatureState::Unknown);
+        QCOMPARE(parseWHPXFeatureState(
+                     QStringLiteral("State : Enable Pending")),
+                 WHPXFeatureState::Unknown);
+        QCOMPARE(parseWHPXFeatureState(QString()), WHPXFeatureState::Unknown);
+    }
+
+    void hostCapabilitySummaryReportsIndependentWHPXSignals()
+    {
+        HostCapabilities host;
+        host.operatingSystem = QStringLiteral("Windows 11");
+        host.architecture = QStringLiteral("x86_64");
+        host.isWindows = true;
+        host.virtualizationAvailableToWindows = true;
+        host.whpxFeatureState = WHPXFeatureState::Enabled;
+        host.qemuAvailable = true;
+        host.qemuVersion = QStringLiteral("QEMU emulator version 9.2.0");
+        host.qemuExecutable = QStringLiteral("C:/QEMU/qemu-system-x86_64.exe");
+        host.qemuWHPXSupported = false;
+
         const QString summary = host.summary();
-        QVERIFY(summary.contains(QStringLiteral("Host:")));
-        QVERIFY(summary.contains(host.architecture));
-        QVERIFY(summary.contains(QStringLiteral("QEMU:")));
-        QVERIFY(summary.contains(QStringLiteral("WHPX support in QEMU build:")) ||
-                summary.contains(QStringLiteral("qemu-system-x86_64 not found")));
-        QVERIFY(summary.contains(QStringLiteral(
-            "WHPX Windows optional-feature state is not checked")));
-        if (host.isWindows) {
-            QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows:")));
-        }
+        QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows: yes")));
+        QVERIFY(summary.contains(QStringLiteral("WHPX Windows optional feature: enabled")));
+        QVERIFY(summary.contains(QStringLiteral("WHPX support in QEMU build: not detected")));
+        QVERIFY(summary.contains(QStringLiteral("QEMU emulator version 9.2.0")));
     }
 };
 
