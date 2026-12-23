@@ -36,6 +36,18 @@ The baseline design is therefore **VirtualSMC provided by the user-supplied Open
 
 This is a design decision, not a boot-compatibility claim. The exact OpenCore image, VirtualSMC/Lilu versions, and target macOS release still need host-side validation. If a future QEMU build has a complete, tested SMC implementation, it can be evaluated as a separate selectable backend rather than silently enabled by default.
 
-The current `-cpu max` setting is also provisional. It exposes a QEMU/host-dependent CPU feature set and is not a verified macOS CPU identity. Do not replace it with a fixed legacy model without knowing the target Intel CPU generation and checking WHPX/TCG behavior. The next compatibility step is to record the host CPU model and QEMU version, then select and test a stable guest CPU model/feature profile together with the OpenCore configuration.
+## Target host CPU profile
+
+DarwinOS is currently being tuned for one host: an Intel Core i5-14400 (6 Performance-cores + 4 Efficient-cores, 10 cores / 16 threads). The default VM configuration therefore starts with **6 vCPUs**, exposed as one virtual socket with six cores and one thread per core:
+
+```text
+-cpu max -smp cpus=6,sockets=1,cores=6,threads=1
+```
+
+This is a conservative initial allocation, not a claim that QEMU pins guest cores to the host's six P-cores. Windows schedules the QEMU vCPU threads across the host's hybrid P/E cores. The guest is deliberately not shown a synthetic P-core/E-core split.
+
+Keep `-cpu max` provisional for now. The Intel i5-14400 supports SSE4.1, SSE4.2, and AVX2, but Windows-visible host feature detection does not prove that the selected QEMU accelerator can safely expose every feature to the guest. QEMU's x86 WHPX quick-start example does not specify `-cpu host`; therefore DarwinOS must not assume host passthrough works on Windows x86-64 merely because it is common with KVM. First validate the exact installed QEMU build under WHPX. After the guest boots, compare 6, 8, and 10 vCPUs and inspect the guest-visible CPU features before changing the default.
+
+The 6-vCPU default applies to newly created VM configurations. Existing saved VM configurations retain their explicitly stored `cpuCores` value until the user changes it in VM Settings.
 
 Useful upstream references: [VirtualSMC project](https://github.com/acidanthera/VirtualSMC), [VirtualSMC FAQ](https://github.com/acidanthera/VirtualSMC/blob/master/Docs/FAQ.md), [OpenCore kext guide](https://dortania.github.io/OpenCore-Install-Guide/ktext.html), [QEMU system manual](https://www.qemu.org/docs/master/system/qemu-manpage.html), and [QEMU Apple SMC compatibility report](https://github.com/dockur/macos/issues/583).
