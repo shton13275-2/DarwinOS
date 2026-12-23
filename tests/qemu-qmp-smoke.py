@@ -3,6 +3,7 @@
 
 import argparse
 import json
+from datetime import datetime, timezone
 import os
 import shutil
 import socket
@@ -42,11 +43,24 @@ def send_command(connection, command, command_id):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--qemu", default=os.environ.get("QEMU_BIN", "qemu-system-x86_64"))
+    parser.add_argument("--report", default="qemu-qmp-report.json")
     args = parser.parse_args()
 
     qemu = shutil.which(args.qemu) if os.path.basename(args.qemu) == args.qemu else args.qemu
     if not qemu or not os.path.isfile(qemu):
         raise RuntimeError(f"QEMU executable not found: {args.qemu}")
+
+    report = {
+        "schemaVersion": 1,
+        "generatedAtUtc": datetime.now(timezone.utc).isoformat(),
+        "guestBootAttempted": False,
+        "qemuExecutable": os.path.abspath(qemu),
+        "qemuVersion": subprocess.check_output([qemu, "--version"], text=True).splitlines()[0],
+        "checks": [],
+    }
+    def passed(name, detail):
+        report["checks"].append({"name": name, "status": "passed", "detail": detail})
+        print(f"PASS: {detail}")
 
     with tempfile.TemporaryDirectory(prefix="darwinos-qmp-") as temp_dir:
         socket_path = os.path.join(temp_dir, "qmp.sock")
@@ -85,21 +99,21 @@ def main():
             greeting = receive_json(connection)
             if "QMP" not in greeting:
                 raise RuntimeError(f"Unexpected QMP greeting: {greeting}")
-            print("PASS: QMP greeting received")
+            passed("qmp-greeting", "QMP greeting received")
 
             send_command(connection, "qmp_capabilities", 1)
-            print("PASS: QMP capabilities negotiated")
+            passed("qmp-capabilities", "QMP capabilities negotiated")
 
             status = send_command(connection, "query-status", 2).get("return", {})
             if status.get("status") != "paused":
                 raise RuntimeError(f"Expected paused QEMU state with -S; got: {status}")
-            print("PASS: query-status reports paused")
+            passed("qemu-status", "query-status reports paused")
 
             send_command(connection, "quit", 3)
             process.wait(timeout=10)
             if process.returncode != 0:
                 raise RuntimeError(f"QEMU exited with code {process.returncode}")
-            print("PASS: QMP quit and clean QEMU shutdown")
+            passed("qemu-shutdown", "QMP quit and clean QEMU shutdown")
         finally:
             if connection is not None:
                 connection.close()
@@ -110,6 +124,14 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
+
+    report["overallStatus"] = "passed"
+    report_path = os.path.abspath(args.report)
+    os.makedirs(os.path.dirname(report_path), exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as report_file:
+        json.dump(report, report_file, indent=2)
+        report_file.write("\\n")
+    print(f"Diagnostic report: {report_path}")
 
 
 if __name__ == "__main__":
