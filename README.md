@@ -12,7 +12,8 @@ DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS 
 - 旧単一 VM 設定から複数 VM 形式への自動移行
 - 仮想化バックエンド共通インターフェース
 - ホスト OS・CPU アーキテクチャ・Windows から利用可能な CPU 仮想化機能の診断表示
-- PATH 上の QEMU 実行ファイル・バージョン・QEMU ビルド内の WHPX 対応状況の診断\n- DISM による Windows WHPX オプション機能の読み取り専用状態確認（有効・無効・不明）
+- PATH 上の QEMU 実行ファイル・バージョン・QEMU ビルド内の WHPX 対応状況の診断
+- DISM による Windows WHPX オプション機能の読み取り専用状態確認（有効・無効・不明）
 - 未対応バックエンドでは Start/Stop を失敗として返し、起動したと誤表示しない
 - Qt Test / CTest による自動テスト
 - GitHub Actions による Windows ビルド・テスト
