@@ -36,3 +36,12 @@ An optional installer ISO path is persisted per VM and attached as a read-only S
 ## Guest network connectivity (Milestone 0.10)
 
 When the full boot-asset set is configured, QEMU attaches an Intel E1000-compatible `e1000-82545em` virtual NIC to a user-mode network backend (`-netdev user`). This provides outbound NAT connectivity for recovery and installer workflows without requiring a host bridge or administrator-level network configuration. The no-assets headless QMP smoke-test mode remains unchanged and does not receive a virtual NIC. Actual macOS driver recognition, DHCP, DNS, and installer connectivity still require host-side verification; this configuration alone does not prove network access inside the guest.
+
+
+## Apple SMC and modern macOS compatibility
+
+The current QEMU command line does not yet add an Apple SMC device. QEMU provides an x86 `isa-applesmc` model, but it requires an OSK value and its upstream implementation is intentionally limited. Current reports against recent macOS releases describe SMC key enumeration requests that the upstream model does not implement; this can cause repeated guest-side retries and high CPU use. Therefore DarwinOS must not silently enable this device or claim it is sufficient for current macOS releases. The SMC strategy must be validated against the exact QEMU build and target macOS version. OpenCore-side VirtualSMC is another component to evaluate, but its presence alone is not yet verified in a bootable OpenCore image.
+
+The current `-cpu max` setting is also provisional. It exposes a QEMU/host-dependent CPU feature set and is not a verified macOS CPU identity. Do not replace it with a fixed legacy model without knowing the target Intel CPU generation and checking WHPX/TCG behavior. The next compatibility step is to record the host CPU model and QEMU version, then select and test a stable guest CPU model/feature profile together with the OpenCore configuration.
+
+Useful upstream references: [QEMU q35 emulated configuration](https://github.com/qemu/qemu/blob/master/docs/config/q35-emulated.cfg), [QEMU system manual](https://www.qemu.org/docs/master/system/qemu-manpage.html), and [QEMU Apple SMC compatibility discussion](https://github.com/dockur/macos/issues/583).
