@@ -44,3 +44,17 @@ If an `EFI` directory already exists at the destination, it is copied to a times
 - The helper does not generate or rewrite OpenCore config.plist settings. It validates the supplied configuration and copies the EFI tree only when validation passes.
 - The asset manifest is a handoff record, not an automatic import into the DarwinOS VM database. Select the generated paths in the existing VM Settings dialog.
 - A successful setup run does not prove that OpenCore or macOS 26 boots.
+
+## EFI and Recovery asset validation (pre-boot)
+
+The repository includes `scripts/validate-darwinos-assets.py` for checking user-supplied boot assets without starting QEMU or booting a guest. It checks the expected EFI files, parses OpenCore's `config.plist`, verifies configured UEFI driver files and enabled Kernel/Add kext bundle directories, and checks that both macOS Recovery files are present and non-empty.
+
+Example (run from the repository root after mounting the EFI volume and extracting Recovery files):
+
+```powershell
+python scripts/validate-darwinos-assets.py --efi-root E:\\ --recovery-root C:\\DarwinOS\\com.apple.recovery.boot --report artifacts\\assets-report.json
+```
+
+The EFI root is the mounted volume root containing the `EFI` directory. The Recovery root is the directory containing `BaseSystem.dmg` and `BaseSystem.chunklist`. If an input is omitted, it is marked `skipped`; use `--require-efi` or `--require-recovery` to make that input mandatory. CI runs unit tests against synthetic fixtures, not the developer's private EFI or Recovery files.
+
+This is a structural presence/config-reference check only. It does not validate Apple chunklist contents, code signatures, driver/kext compatibility, OpenCore semantics with `ocvalidate`, or actual guest boot. No macOS guest is started.
