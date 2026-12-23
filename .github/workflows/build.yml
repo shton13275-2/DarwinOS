@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Test asset validator with synthetic fixtures
-        run: python3 -m unittest tests/test-validate-darwinos-assets.py -v
+        run: python3 tests/test-validate-darwinos-assets.py -v
 
   qemu-qmp-smoke:
     name: QEMU QMP Smoke Test (no guest boot)
