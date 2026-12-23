@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 
 function Invoke-Setup {
     param([string[]]$Arguments)
-    & $pwsh -NoLogo -NoProfile -NonInteractive -File $setupScript @Arguments
+    & $pwsh -NoLogo -NoProfile -NonInteractive -File $setupScript @Arguments | Out-Host
     return $LASTEXITCODE
 }
 
