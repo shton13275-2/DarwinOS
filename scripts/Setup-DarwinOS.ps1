@@ -10,7 +10,8 @@ param(
     [ValidateRange(16, 4096)]
     [int]$DiskSizeGB = 128,
     [switch]$PrepareStorage,
-    [switch]$CopyEfi
+    [switch]$CopyEfi,
+    [switch]$SkipHostChecks
 )
 $ErrorActionPreference = "Stop"
 $script:Failures = 0
@@ -36,6 +37,7 @@ Write-Host ""
 Write-Host "DarwinOS Setup / Host preflight" -ForegroundColor Cyan
 Write-Host "Target guest: macOS 26 Tahoe"
 Write-Host ""
+if (-not $SkipHostChecks) {
 try {
     $os = Get-CimInstance Win32_OperatingSystem
     $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
@@ -61,6 +63,9 @@ try {
     }
 } catch {
     Write-Check "WARN" "WHPX feature state query failed: $($_.Exception.Message)"
+}
+} else {
+    Write-Check "INFO" "Host-specific BIOS/virtualization checks skipped (test mode)."
 }
 
 $qemu = Get-Command "qemu-system-x86_64.exe" -ErrorAction SilentlyContinue
