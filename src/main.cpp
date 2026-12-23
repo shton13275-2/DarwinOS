@@ -3,12 +3,18 @@
 #include "qemu_backend.h"
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
+#include "qemu_asset_provisioner.h"
 
 #include <QApplication>
 #include <QDialog>
 #include <QFutureWatcher>
 #include <QFormLayout>
 #include <QFont>
+#include <QFileDialog>
+#include <QDir>
+#include <QFileInfo>
+#include <QPointer>
+#include <QStandardPaths>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -32,7 +38,7 @@ public:
         : QDialog(parent), originalId(config.id)
     {
         setWindowTitle(QStringLiteral("VM Settings"));
-        setMinimumWidth(380);
+        setMinimumWidth(640);
 
         auto *layout = new QVBoxLayout(this);
         auto *form = new QFormLayout();
@@ -59,6 +65,112 @@ public:
         form->addRow(QStringLiteral("CPU"), cpuSpin);
         form->addRow(QStringLiteral("Memory"), memorySpin);
         form->addRow(QStringLiteral("Virtual disk"), diskSpin);
+
+        const auto addFilePicker = [this, form](const QString &label,
+                                                const QString &initialPath,
+                                                const QString &filter,
+                                                QLineEdit **target) {
+            auto *container = new QWidget(this);
+            auto *row = new QHBoxLayout(container);
+            row->setContentsMargins(0, 0, 0, 0);
+            auto *pathEdit = new QLineEdit(initialPath, container);
+            auto *browseButton = new QPushButton(QStringLiteral("Browse..."), container);
+            row->addWidget(pathEdit, 1);
+            row->addWidget(browseButton);
+            connect(browseButton, &QPushButton::clicked, this,
+                    [this, label, filter, pathEdit] {
+                const QString selected = QFileDialog::getOpenFileName(
+                    this, label, pathEdit->text(), filter);
+                if (!selected.isEmpty())
+                    pathEdit->setText(selected);
+            });
+            form->addRow(label, container);
+            *target = pathEdit;
+        };
+
+        addFilePicker(QStringLiteral("OVMF code firmware"), config.ovmfCodePath,
+                      QStringLiteral("Firmware images (*.fd *.bin);;All files (*)"),
+                      &ovmfCodeEdit);
+        addFilePicker(QStringLiteral("Per-VM OVMF variables"), config.ovmfVarsPath,
+                      QStringLiteral("Firmware variables (*.fd *.bin);;All files (*)"),
+                      &ovmfVarsEdit);
+        addFilePicker(QStringLiteral("OpenCore EFI disk (raw)"), config.openCoreDiskPath,
+                      QStringLiteral("Raw disk images (*.raw *.img);;All files (*)"),
+                      &openCoreDiskEdit);
+        addFilePicker(QStringLiteral("macOS system disk (qcow2)"), config.systemDiskPath,
+                      QStringLiteral("QCOW2 images (*.qcow2);;All files (*)"),
+                      &systemDiskEdit);
+
+        auto *prepareButton = new QPushButton(QStringLiteral("Prepare storage"), this);
+        auto *prepareHint = new QLabel(
+            QStringLiteral("Creates a private OVMF variables file and a sparse qcow2 disk for this VM."),
+            this);
+        prepareHint->setWordWrap(true);
+        layout->addWidget(prepareHint);
+        layout->addWidget(prepareButton);
+        connect(prepareButton, &QPushButton::clicked, this, [this, prepareButton] {
+            const QString templatePath = QFileDialog::getOpenFileName(
+                this, QStringLiteral("Select OVMF_VARS template"),
+                ovmfVarsEdit->text(),
+                QStringLiteral("Firmware variables (*.fd *.bin);;All files (*)"));
+            if (templatePath.isEmpty())
+                return;
+
+            QString qemuImg = QStandardPaths::findExecutable(QStringLiteral("qemu-img"));
+            if (qemuImg.isEmpty()) {
+                qemuImg = QFileDialog::getOpenFileName(
+                    this, QStringLiteral("Select qemu-img executable"),
+                    QString(),
+#ifdef Q_OS_WIN
+                    QStringLiteral("qemu-img.exe (qemu-img.exe);;All files (*)")
+#else
+                    QStringLiteral("qemu-img (qemu-img);;All files (*)")
+#endif
+                );
+            }
+            if (qemuImg.isEmpty())
+                return;
+
+            const QString vmDirectory = QDir(
+                QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
+                .filePath(QStringLiteral("vms/%1").arg(originalId));
+            const QString varsPath = QDir(vmDirectory).filePath(QStringLiteral("OVMF_VARS.fd"));
+            const QString diskPath = QDir(vmDirectory).filePath(QStringLiteral("system.qcow2"));
+
+            QString error;
+            if (!QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+                    templatePath, varsPath, &error)) {
+                QMessageBox::warning(this, QStringLiteral("Storage preparation failed"), error);
+                return;
+            }
+            ovmfVarsEdit->setText(varsPath);
+
+            prepareButton->setEnabled(false);
+            prepareButton->setText(QStringLiteral("Creating virtual disk..."));
+            auto *provisioner = new QemuAssetProvisioner(this);
+            const QPointer<VmSettingsDialog> guardedThis(this);
+            provisioner->createSystemDiskAsync(
+                qemuImg, diskPath, diskSpin->value(),
+                [guardedThis, provisioner, prepareButton, diskPath](bool success,
+                                                                     const QString &message) {
+                    provisioner->deleteLater();
+                    if (!guardedThis)
+                        return;
+                    prepareButton->setEnabled(true);
+                    prepareButton->setText(QStringLiteral("Prepare storage"));
+                    if (!success) {
+                        QMessageBox::warning(guardedThis,
+                                             QStringLiteral("Storage preparation failed"),
+                                             message);
+                        return;
+                    }
+                    guardedThis->systemDiskEdit->setText(diskPath);
+                    QMessageBox::information(guardedThis,
+                                             QStringLiteral("Storage prepared"),
+                                             message);
+                });
+        });
+
         layout->addLayout(form);
 
         auto *saveButton = new QPushButton(QStringLiteral("Save"), this);
@@ -81,6 +193,10 @@ public:
         result.cpuCores = cpuSpin->value();
         result.memoryMiB = memorySpin->value();
         result.diskGiB = diskSpin->value();
+        result.ovmfCodePath = ovmfCodeEdit->text().trimmed();
+        result.ovmfVarsPath = ovmfVarsEdit->text().trimmed();
+        result.openCoreDiskPath = openCoreDiskEdit->text().trimmed();
+        result.systemDiskPath = systemDiskEdit->text().trimmed();
         return result;
     }
 
@@ -90,6 +206,10 @@ private:
     QSpinBox *cpuSpin = nullptr;
     QSpinBox *memorySpin = nullptr;
     QSpinBox *diskSpin = nullptr;
+    QLineEdit *ovmfCodeEdit = nullptr;
+    QLineEdit *ovmfVarsEdit = nullptr;
+    QLineEdit *openCoreDiskEdit = nullptr;
+    QLineEdit *systemDiskEdit = nullptr;
 };
 
 QString configSummary(const VmConfig &config)
@@ -98,7 +218,11 @@ QString configSummary(const VmConfig &config)
         .arg(config.name)
         .arg(config.cpuCores)
         .arg(config.memoryMiB)
-        .arg(config.diskGiB);
+        .arg(config.diskGiB)
+        + (config.ovmfCodePath.isEmpty() || config.ovmfVarsPath.isEmpty()
+           || config.openCoreDiskPath.isEmpty() || config.systemDiskPath.isEmpty()
+               ? QStringLiteral("\nUEFI boot assets: not configured")
+               : QStringLiteral("\nUEFI boot assets: configured"));
 }
 }
 

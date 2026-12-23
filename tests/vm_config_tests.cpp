@@ -5,6 +5,7 @@
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
 #include "qemu_backend.h"
+#include "qemu_asset_provisioner.h"
 
 #include <QDir>
 #include <QFile>
@@ -13,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QtTest>
 #include <cstdio>
 #include <QHash>
@@ -113,6 +115,95 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("stdio")));
     }
 
+    void qemuBootAssetsAreAddedToArguments()
+    {
+        VmConfig config;
+        QemuBootAssets assets;
+        assets.ovmfCode = QStringLiteral("C:/VM/OVMF_CODE.fd");
+        assets.ovmfVars = QStringLiteral("C:/VM/OVMF_VARS.fd");
+        assets.openCoreDisk = QStringLiteral("C:/VM/OpenCore.raw");
+        assets.systemDisk = QStringLiteral("C:/VM/macOS.qcow2");
+        const QStringList args = QemuBackend::buildArguments(config, QStringLiteral("whpx"), assets);
+        QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=C:/VM/OVMF_CODE.fd")));
+        QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
+        QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
+        QVERIFY(args.contains(QStringLiteral("if=none,id=system,format=qcow2,file=C:/VM/macOS.qcow2")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.2,drive=opencore,bootindex=1")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")));
+    }
+
+    void qemuBootAssetsRejectMissingFiles()
+    {
+        QemuBootAssets assets;
+        assets.ovmfCode = QStringLiteral("C:/missing/OVMF_CODE.fd");
+        assets.ovmfVars = QStringLiteral("C:/missing/OVMF_VARS.fd");
+        assets.openCoreDisk = QStringLiteral("C:/missing/OpenCore.raw");
+        assets.systemDisk = QStringLiteral("C:/missing/macOS.qcow2");
+        QString reason;
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("OVMF code")));
+    }
+
+    void firmwareVariablesAreCopiedPerVmWithoutOverwriting()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString templatePath = directory.filePath(QStringLiteral("OVMF_VARS.template.fd"));
+        const QString vmDirectory = directory.filePath(QStringLiteral("vm-one"));
+        const QString destinationPath = vmDirectory + QStringLiteral("/OVMF_VARS.fd");
+
+        QFile source(templatePath);
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        const QByteArray contents("firmware-vars-template");
+        QCOMPARE(source.write(contents), qint64(contents.size()));
+        source.close();
+
+        QString error;
+        QVERIFY2(QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+                     templatePath, destinationPath, &error), qPrintable(error));
+        QFile copy(destinationPath);
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), contents);
+        copy.close();
+
+        QVERIFY(!QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+            templatePath, destinationPath, &error));
+        QVERIFY(error.contains(QStringLiteral("overwrite")));
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), contents);
+    }
+
+    void firmwareVariablesRejectMissingTemplate()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QString error;
+        QVERIFY(!QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+            directory.filePath(QStringLiteral("missing.fd")),
+            directory.filePath(QStringLiteral("vm/OVMF_VARS.fd")), &error));
+        QVERIFY(!error.isEmpty());
+    }
+
+    void qcow2ProvisionerRejectsUnsafeSizeBeforeStartingProcess()
+    {
+        QemuAssetProvisioner provisioner;
+        bool callbackCalled = false;
+        bool success = true;
+        QString message;
+        provisioner.createSystemDiskAsync(
+            QStringLiteral("qemu-img"),
+            QStringLiteral("unused.qcow2"),
+            8,
+            [&](bool result, const QString &detail) {
+                callbackCalled = true;
+                success = result;
+                message = detail;
+            });
+        QVERIFY(callbackCalled);
+        QVERIFY(!success);
+        QVERIFY(message.contains(QStringLiteral("16 and 4096")));
+    }
+
     void qemuBackendReportsMissingExecutable()
     {
         QemuBackend backend(QStringLiteral("Z:/not-a-real-qemu.exe"));
@@ -169,6 +260,10 @@ private slots:
         expected.cpuCores = 6;
         expected.memoryMiB = 12288;
         expected.diskGiB = 128;
+        expected.ovmfCodePath = QStringLiteral("C:/VM/OVMF_CODE.fd");
+        expected.ovmfVarsPath = QStringLiteral("C:/VM/OVMF_VARS.fd");
+        expected.openCoreDiskPath = QStringLiteral("C:/VM/OpenCore.raw");
+        expected.systemDiskPath = QStringLiteral("C:/VM/macOS.qcow2");
 
         QString error;
         QVERIFY2(ConfigStore::save(expected, &error), qPrintable(error));
@@ -180,6 +275,10 @@ private slots:
         QCOMPARE(actual.cpuCores, expected.cpuCores);
         QCOMPARE(actual.memoryMiB, expected.memoryMiB);
         QCOMPARE(actual.diskGiB, expected.diskGiB);
+        QCOMPARE(actual.ovmfCodePath, expected.ovmfCodePath);
+        QCOMPARE(actual.ovmfVarsPath, expected.ovmfVarsPath);
+        QCOMPARE(actual.openCoreDiskPath, expected.openCoreDiskPath);
+        QCOMPARE(actual.systemDiskPath, expected.systemDiskPath);
     }
 
     void savesAndLoadsMultipleVMs()

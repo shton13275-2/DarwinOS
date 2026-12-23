@@ -30,6 +30,10 @@ bool parseVm(const QJsonObject &object, VmConfig *config, QString *error,
     loaded.cpuCores = object.value(QStringLiteral("cpuCores")).toInt(-1);
     loaded.memoryMiB = object.value(QStringLiteral("memoryMiB")).toInt(-1);
     loaded.diskGiB = object.value(QStringLiteral("diskGiB")).toInt(-1);
+    loaded.ovmfCodePath = object.value(QStringLiteral("ovmfCodePath")).toString();
+    loaded.ovmfVarsPath = object.value(QStringLiteral("ovmfVarsPath")).toString();
+    loaded.openCoreDiskPath = object.value(QStringLiteral("openCoreDiskPath")).toString();
+    loaded.systemDiskPath = object.value(QStringLiteral("systemDiskPath")).toString();
 
     QString validationError;
     if (!loaded.isValid(&validationError)) {
@@ -50,6 +54,10 @@ QJsonObject toJson(const VmConfig &config)
     object.insert(QStringLiteral("cpuCores"), config.cpuCores);
     object.insert(QStringLiteral("memoryMiB"), config.memoryMiB);
     object.insert(QStringLiteral("diskGiB"), config.diskGiB);
+    object.insert(QStringLiteral("ovmfCodePath"), config.ovmfCodePath);
+    object.insert(QStringLiteral("ovmfVarsPath"), config.ovmfVarsPath);
+    object.insert(QStringLiteral("openCoreDiskPath"), config.openCoreDiskPath);
+    object.insert(QStringLiteral("systemDiskPath"), config.systemDiskPath);
     return object;
 }
 }

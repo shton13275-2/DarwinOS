@@ -20,6 +20,8 @@ qt_add_executable(DarwinOSLite
     src/virtualization_backend.cpp
     src/qemu_backend.h
     src/qemu_backend.cpp
+    src/qemu_asset_provisioner.h
+    src/qemu_asset_provisioner.cpp
     src/host_capabilities.h
     src/host_capabilities.cpp
     src/runtime_state.h
@@ -47,6 +49,8 @@ if(BUILD_TESTING)
         src/virtualization_backend.cpp
         src/qemu_backend.h
         src/qemu_backend.cpp
+        src/qemu_asset_provisioner.h
+        src/qemu_asset_provisioner.cpp
         src/host_capabilities.h
         src/host_capabilities.cpp
         src/runtime_state.h

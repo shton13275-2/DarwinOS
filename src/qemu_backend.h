@@ -4,8 +4,17 @@
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
-#include <QStringList>
 class QTimer;
+
+struct QemuBootAssets
+{
+ QString ovmfCode;
+ QString ovmfVars;
+ QString openCoreDisk;
+ QString systemDisk;
+ bool isConfigured() const;
+ bool isValid(QString *reason=nullptr) const;
+};
 class QemuBackend final : public QObject, public VirtualizationBackend {
  Q_OBJECT
 public:
@@ -19,6 +28,7 @@ public:
  void stopAsync(const QString &, Completion) override;
  void setAccelerator(const QString &);
  static QStringList buildArguments(const VmConfig &, const QString &);
+ static QStringList buildArguments(const VmConfig &, const QString &, const QemuBootAssets &);
 private:
  struct Session { QProcess *process=nullptr; QTimer *timer=nullptr; QByteArray buffer; Completion start,stop; VmRuntimeState state=VmRuntimeState::Starting; bool greeted=false,stopping=false,startDone=false; QString diagnostic; };
  void readQmp(const QString &,Session *);

@@ -11,6 +11,10 @@ struct VmConfig
     int cpuCores = 4;
     int memoryMiB = 8192;
     int diskGiB = 64;
+    QString ovmfCodePath;
+    QString ovmfVarsPath;
+    QString openCoreDiskPath;
+    QString systemDiskPath;
 
     bool isValid(QString *error = nullptr) const;
 };
