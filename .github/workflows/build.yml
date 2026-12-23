@@ -121,7 +121,22 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure --verbose
+        shell: bash
+        run: |
+          set +e
+          ctest --test-dir build --output-on-failure --verbose
+          test_exit=$?
+          if [ "$test_exit" -ne 0 ]; then
+            echo "---- QtTest detailed report ----"
+            if [ -f build/VmConfigTests.txt ]; then
+              cat build/VmConfigTests.txt
+            fi
+            echo "---- CTest LastTest.log ----"
+            if [ -f build/Testing/Temporary/LastTest.log ]; then
+              cat build/Testing/Temporary/LastTest.log
+            fi
+          fi
+          exit "$test_exit"
 
   build:
     runs-on: windows-latest
