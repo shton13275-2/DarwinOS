@@ -1,5 +1,6 @@
 #include "config_store.h"
 #include "vm_config.h"
+#include "virtualization_backend.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -144,6 +145,26 @@ private slots:
         QString error;
         QVERIFY(!ConfigStore::save(invalid, &error));
         QVERIFY(!error.isEmpty());
+    }
+
+    void unavailableBackendNeverClaimsToStart()
+    {
+        UnavailableBackend backend;
+        VmConfig config;
+        QString reason;
+
+        QVERIFY(!backend.isAvailable(&reason));
+        QVERIFY(!reason.isEmpty());
+        QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
+
+        const BackendResult startResult = backend.start(config);
+        QVERIFY(!startResult.success);
+        QVERIFY(!startResult.message.isEmpty());
+        QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
+
+        const BackendResult stopResult = backend.stop(config.id);
+        QVERIFY(!stopResult.success);
+        QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
     }
 
     void rejectsMalformedConfigurationFile()
