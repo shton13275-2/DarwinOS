@@ -1,0 +1,87 @@
+name: Build macOS 26 Tahoe Recovery ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-tahoe-recovery-iso
+  cancel-in-progress: false
+
+jobs:
+  build-recovery-iso:
+    name: Download and package Tahoe Recovery
+    runs-on: macos-26
+    timeout-minutes: 20
+
+    steps:
+      - name: Show runner information
+        run: |
+          sw_vers
+          uname -a
+          df -h /
+
+      - name: Download OpenCore macrecovery utility
+        run: |
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/acidanthera/OpenCorePkg/master/Utilities/macrecovery/macrecovery.py \
+            --output macrecovery.py
+          python3 macrecovery.py -h
+
+      - name: Download macOS 26 Tahoe Recovery from Apple
+        run: |
+          # Tahoe Recovery catalog identifiers used by OpenCore's macrecovery utility.
+          python3 macrecovery.py \
+            -b Mac-CFF7D910A743CAAF \
+            -m 00000000000000000 \
+            -os latest \
+            download
+
+          test -s com.apple.recovery.boot/BaseSystem.dmg
+          test -s com.apple.recovery.boot/BaseSystem.chunklist
+          ls -lh com.apple.recovery.boot/
+
+      - name: Create hybrid Recovery ISO
+        run: |
+          ISO_NAME="macOS_Tahoe_26_Recovery.iso"
+          hdiutil makehybrid -hfs -udf \
+            -default-volume-name "Tahoe_Recovery" \
+            -o "$ISO_NAME" \
+            "com.apple.recovery.boot/BaseSystem.dmg"
+
+          test -s "$ISO_NAME"
+          shasum -a 256 "$ISO_NAME" | tee "$ISO_NAME.sha256"
+          ls -lh "$ISO_NAME" "$ISO_NAME.sha256"
+
+      - name: Upload Recovery ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-Tahoe-26-Recovery-ISO
+          path: |
+            macOS_Tahoe_26_Recovery.iso
+            macOS_Tahoe_26_Recovery.iso.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 15
+
+      - name: Write build summary
+        if: always()
+        run: |
+          {
+            echo "## macOS 26 Tahoe Recovery ISO"
+            echo
+            echo "- Source: Apple's Recovery catalog, retrieved with OpenCore macrecovery"
+            echo "- Runner: $(sw_vers -productVersion) ($(uname -m))"
+            if [ -f macOS_Tahoe_26_Recovery.iso ]; then
+              echo "- ISO: macOS_Tahoe_26_Recovery.iso"
+              echo "- Size: $(du -h macOS_Tahoe_26_Recovery.iso | cut -f1)"
+              echo "- SHA-256:"
+              cat macOS_Tahoe_26_Recovery.iso.sha256
+            else
+              echo "- Build did not produce an ISO. See the step logs."
+            fi
+            echo
+            echo "This is Recovery media, not a full offline installer. Internet access is required inside the VM to download the macOS installer."
+          } >> "$GITHUB_STEP_SUMMARY"
