@@ -86,13 +86,13 @@ The long-term standalone goal does **not** mean that macOS will run natively on 
 ## Stage B — Make DarwinOS independently bootable (Windows-free target)
 
 ### Milestone 0.9 — Standalone architecture and feasibility
-- [ ] Define the standalone product boundary: DarwinOS boots directly on the PC and hosts the macOS VM; Windows is not required at runtime.
-- [ ] Compare a minimal Linux-based host, another existing OS base, and a custom-kernel approach. Record trade-offs before choosing one.
+- [x] Define the standalone product boundary: DarwinOS boots directly on the PC and hosts the macOS VM; Windows is not required at runtime.
+- [x] Compare a minimal Linux-based host, Buildroot-generated Linux, and a custom-kernel approach; record trade-offs in [standalone-architecture.md](standalone-architecture.md).
 - [ ] Select the boot chain, partition layout, update/recovery strategy, and system-image format.
 - [ ] Confirm the target PC's UEFI, CPU virtualization, GPU/display, storage, USB, and network support for the candidate host.
-- [ ] Decide how the existing Qt launcher and VM configuration model will be reused or separated from Windows-specific code.
-- [ ] Define the standalone virtualization backend and acceleration path (for example, KVM if the selected host is Linux-based); do not assume WHPX applies outside Windows.
-- [ ] Document which components are shared with the Windows edition and which are host-specific.
+- [x] Define the initial shared-code versus Windows/Linux host-specific separation plan.
+- [x] Record a provisional Linux/KVM backend direction; keep final backend validation open until the host image boots on target hardware.
+- [x] Document shared components and host-specific components in [standalone-architecture.md](standalone-architecture.md).
 
 ### Milestone 0.10 — Bootable DarwinOS prototype
 - [ ] Build a bootable installer or image that starts directly through the PC's UEFI without Windows.
