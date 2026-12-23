@@ -61,6 +61,8 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
   args << "-device" << "qemu-xhci,id=usb";
   args << "-device" << "usb-kbd,bus=usb.0";
   args << "-device" << "usb-tablet,bus=usb.0";
+  args << "-netdev" << "user,id=net0";
+  args << "-device" << "e1000-82545em,netdev=net0";
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=1,file=%1").arg(qemuOptionPath(assets.ovmfVars));
   args << "-device" << "ich9-ahci,id=sata";
