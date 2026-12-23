@@ -5,6 +5,7 @@
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
 #include "qemu_backend.h"
+#include "qemu_asset_provisioner.h"
 
 #include <QDir>
 #include <QFile>
@@ -13,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QtTest>
 #include <cstdio>
 #include <QHash>
@@ -140,6 +142,66 @@ private slots:
         QString reason;
         QVERIFY(!assets.isValid(&reason));
         QVERIFY(reason.contains(QStringLiteral("OVMF code")));
+    }
+
+    void firmwareVariablesAreCopiedPerVmWithoutOverwriting()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString templatePath = directory.filePath(QStringLiteral("OVMF_VARS.template.fd"));
+        const QString vmDirectory = directory.filePath(QStringLiteral("vm-one"));
+        const QString destinationPath = vmDirectory + QStringLiteral("/OVMF_VARS.fd");
+
+        QFile source(templatePath);
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        const QByteArray contents("firmware-vars-template");
+        QCOMPARE(source.write(contents), qint64(contents.size()));
+        source.close();
+
+        QString error;
+        QVERIFY2(QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+                     templatePath, destinationPath, &error), qPrintable(error));
+        QFile copy(destinationPath);
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), contents);
+        copy.close();
+
+        QVERIFY(!QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+            templatePath, destinationPath, &error));
+        QVERIFY(error.contains(QStringLiteral("overwrite")));
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), contents);
+    }
+
+    void firmwareVariablesRejectMissingTemplate()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QString error;
+        QVERIFY(!QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+            directory.filePath(QStringLiteral("missing.fd")),
+            directory.filePath(QStringLiteral("vm/OVMF_VARS.fd")), &error));
+        QVERIFY(!error.isEmpty());
+    }
+
+    void qcow2ProvisionerRejectsUnsafeSizeBeforeStartingProcess()
+    {
+        QemuAssetProvisioner provisioner;
+        bool callbackCalled = false;
+        bool success = true;
+        QString message;
+        provisioner.createSystemDiskAsync(
+            QStringLiteral("qemu-img"),
+            QStringLiteral("unused.qcow2"),
+            8,
+            [&](bool result, const QString &detail) {
+                callbackCalled = true;
+                success = result;
+                message = detail;
+            });
+        QVERIFY(callbackCalled);
+        QVERIFY(!success);
+        QVERIFY(message.contains(QStringLiteral("16 and 4096")));
     }
 
     void qemuBackendReportsMissingExecutable()
