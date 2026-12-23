@@ -33,6 +33,8 @@ bool QemuBootAssets::isValid(QString *reason) const
   const QFileInfo info(*item.path);
   if(item.path->trimmed().isEmpty() || !info.exists() || !info.isFile())
    return fail(QStringLiteral("%1 file was not found: %2").arg(QString::fromLatin1(item.label),*item.path));
+  if(info.size() <= 0 || !info.isReadable())
+   return fail(QStringLiteral("%1 file is empty or unreadable: %2").arg(QString::fromLatin1(item.label),*item.path));
  }
  if(!installerIso.trimmed().isEmpty()){
   const QFileInfo isoInfo(installerIso);
