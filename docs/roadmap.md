@@ -43,7 +43,7 @@
 - [x] Set initial host target to Windows 11 x86-64.
 - [x] Add initial host capability detection (OS, architecture, Windows-visible CPU virtualization capability).
 - [x] Detect QEMU executable, version, and whether the QEMU build advertises WHPX support.
-- [ ] Detect Windows Hypervisor Platform optional-feature state and add actionable setup errors.
+- [x] Detect Windows Hypervisor Platform optional-feature state with enabled/disabled/unknown results (read-only DISM query).
 - [ ] Confirm actual host CPU, Windows edition, RAM, and free storage.
 - [ ] Implement QEMU process and QMP lifecycle integration.
 - [ ] Verify macOS boot compatibility on the target host and selected QEMU machine configuration.
