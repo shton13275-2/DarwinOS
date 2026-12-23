@@ -2,7 +2,7 @@
 
 ## Decision status
 
-**No real backend is selected yet.** The current application is a Windows Qt launcher, but the intended guest OS and the actual host machine must be confirmed before adding a backend. Do not report VM execution as supported until a real-host test succeeds.
+**Guest OS decision: macOS. No real backend is selected yet.** The project owner confirmed macOS as the first and primary guest OS on 2026-12-23. The actual host machine must still be confirmed before adding a backend. Do not report VM execution as supported until a real-host test succeeds.
 
 ## Findings
 
@@ -53,7 +53,7 @@ This is a design outline only; no QEMU process integration is implemented by thi
 
 ## Required decision gates
 
-- [ ] Confirm the intended guest OS for the first real-VM milestone.
+- [x] Confirm the intended guest OS for the first real-VM milestone: macOS.
 - [ ] Confirm the actual host OS edition and CPU architecture.
 - [ ] Confirm firmware virtualization and the selected accelerator are available.
 - [ ] If the guest is macOS, confirm an Apple-branded Mac host and review the license for the exact macOS version.
@@ -62,4 +62,4 @@ This is a design outline only; no QEMU process integration is implemented by thi
 
 ## Current recommendation
 
-Do not implement a hypervisor from scratch. Preserve the backend abstraction and defer real integration until the decision gates are satisfied. If the first goal is simply to validate VM lifecycle on Windows with a supported non-macOS guest, QEMU + WHPX is the leading candidate. If the first goal remains macOS, host selection—not more Windows-side VM code—is the blocking decision.
+Do not implement a hypervisor from scratch. Preserve the backend abstraction and defer real integration until the decision gates are satisfied. If the first goal is simply to validate VM lifecycle on Windows with a supported non-macOS guest, QEMU + WHPX is the leading candidate. If the first goal remains macOS, host selection—not more Windows-side VM code—is the blocking decision. The guest OS is now confirmed as macOS; the host is still unknown.
