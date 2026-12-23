@@ -146,8 +146,8 @@ QString configSummary(const VmConfig &config)
         .arg(config.diskGiB)
         + (config.ovmfCodePath.isEmpty() || config.ovmfVarsPath.isEmpty()
            || config.openCoreDiskPath.isEmpty() || config.systemDiskPath.isEmpty()
-               ? QStringLiteral("\\nUEFI boot assets: not configured")
-               : QStringLiteral("\\nUEFI boot assets: configured"));
+               ? QStringLiteral("\nUEFI boot assets: not configured")
+               : QStringLiteral("\nUEFI boot assets: configured"));
 }
 }
 
