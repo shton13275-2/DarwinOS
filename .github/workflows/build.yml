@@ -28,6 +28,16 @@ jobs:
         shell: pwsh
         run: ./tests/setup-automation.tests.ps1
 
+  asset-validation-tests:
+    name: EFI and Recovery Validator Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Test asset validator with synthetic fixtures
+        run: python3 -m unittest tests/test-validate-darwinos-assets.py -v
+
   qemu-qmp-smoke:
     name: QEMU QMP Smoke Test (no guest boot)
     runs-on: ubuntu-latest
