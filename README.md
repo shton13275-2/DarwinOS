@@ -43,7 +43,8 @@ ctest --test-dir build -C Release --output-on-failure
 | Windows WHPX オプション機能の状態検出 | 実装済み（照会失敗時は不明） |
 | QEMU プロセス・QMP 実行基盤 | 実装済み（最小ヘッドレス構成） |
 | QEMU プロセスの起動・停止 | 実装済み |
-| UEFI / OpenCore / system disk / installer ISO の QEMU 接続 | 実装済み（引数生成・設定保存。実機未検証） |\n| OpenCore の実起動・macOS インストーラー表示 | 未検証 |\n| macOS のインストール・初回起動 | 未検証 |
+| UEFI / OpenCore / system disk / installer ISO の QEMU 接続 | 実装済み（引数生成・設定保存。実機未検証） |\n| OpenCore の実起動・macOS インストーラー表示 | 未検証 |
+| macOS のインストール・初回起動 | 未検証 |
 
 詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/qemu-runtime.md を参照してください。
 
