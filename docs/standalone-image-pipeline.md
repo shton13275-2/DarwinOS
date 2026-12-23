@@ -18,13 +18,14 @@ Open GitHub Actions, select **Standalone Linux Image**, and choose **Run workflo
 - The workflow is manual so a large ISO build does not consume CI minutes on every source change.
 - A successful ISO build and structural check do not prove that the ISO boots on the target PC.
 - This first image does not yet install or automatically launch the DarwinOS Qt application.
-- The image has not yet been tested with QEMU/TCG or on physical hardware.
+- The QEMU/TCG smoke test only proves that UEFI starts the ISO and the Linux kernel begins booting. It does not prove that the graphical desktop, DarwinOS app, KVM acceleration, or macOS 26 guest works.
+- The image has not yet been tested on physical hardware.
 - KVM acceleration requires VT-x enabled in firmware and a working Linux KVM device; including QEMU packages does not guarantee this.
 - The image is a development prototype. Do not use it to repartition or overwrite the existing Windows disk.
 
 ## Next acceptance steps
 
 1. Run the workflow and fix any live-build or ISO validation errors. The structural checks are centralized in `scripts/validate-standalone-iso.sh`.
-2. Boot the generated ISO in QEMU with TCG and capture serial/console diagnostics.
+2. Review the automated OVMF + QEMU TCG serial log and fix any boot issues.
 3. Add a reproducible DarwinOS application build and startup service to the image.
 4. Test UEFI boot, devices, and KVM on a separate test drive on the target PC.
