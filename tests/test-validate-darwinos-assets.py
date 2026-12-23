@@ -43,8 +43,53 @@ class AssetValidatorTests(unittest.TestCase):
         validator.validate_efi(self.efi_root, report)
         validator.validate_recovery(self.recovery, report)
         self.assertTrue(report["checks"])
-        self.assertTrue(all(item["status"] == "passed" for item in report["checks"]))
+        self.assertFalse(any(item["status"] == "failed" for item in report["checks"]))
 
+
+    def test_config_diagnostics_warn_when_all_acpi_entries_disabled(self):
+        config = {
+            "ACPI": {"Add": [{"Path": "SSDT-Test.aml", "Enabled": False}]},
+            "Kernel": {"Add": [{"BundlePath": "Lilu.kext", "Enabled": True}]},
+            "UEFI": {"Drivers": [{"Path": "OpenRuntime.efi", "Enabled": True}]},
+        }
+        report = {"checks": []}
+        validator.validate_config_diagnostics(config, report)
+        check = next(item for item in report["checks"] if item["name"] == "opencore-acpi-enabled")
+        self.assertEqual(check["status"], "warning")
+        self.assertEqual(report["configSummary"]["enabledKernelAddEntries"], 1)
+
+    def test_config_diagnostics_detect_duplicate_paths(self):
+        config = {
+            "ACPI": {"Add": []},
+            "Kernel": {"Add": [
+                {"BundlePath": "Lilu.kext", "Enabled": True},
+                {"BundlePath": "lilu.kext", "Enabled": False},
+            ]},
+            "UEFI": {"Drivers": []},
+        }
+        report = {"checks": []}
+        validator.validate_config_diagnostics(config, report)
+        check = next(item for item in report["checks"] if item["name"] == "opencore-kext-duplicates")
+        self.assertEqual(check["status"], "warning")
+
+    def test_config_diagnostics_summary_never_contains_platform_identifiers(self):
+        config = {
+            "ACPI": {"Add": []},
+            "Kernel": {"Add": []},
+            "UEFI": {"Drivers": []},
+            "PlatformInfo": {"Generic": {
+                "SystemSerialNumber": "PRIVATE-SERIAL",
+                "MLB": "PRIVATE-MLB",
+                "SystemUUID": "PRIVATE-UUID",
+            }},
+        }
+        report = {"checks": []}
+        validator.validate_config_diagnostics(config, report)
+        serialized = __import__("json").dumps(report)
+        self.assertNotIn("PRIVATE-SERIAL", serialized)
+        self.assertNotIn("PRIVATE-MLB", serialized)
+        self.assertNotIn("PRIVATE-UUID", serialized)
+        self.assertTrue(report["configSummary"]["platformInfoIdentifiersRedacted"])
 
     def test_standalone_config_plist_validation(self):
         config_path = self.efi_root / "EFI" / "OC" / "config.plist"
