@@ -484,10 +484,10 @@ private slots:
     void whpxFeatureStateParserRecognizesEnabledDisabledAndUnknown()
     {
         QCOMPARE(parseWHPXFeatureState(
-                     QStringLiteral("Feature Name : HypervisorPlatform\\nState : Enabled")),
+                     QStringLiteral("Feature Name : HypervisorPlatform\nState : Enabled")),
                  WHPXFeatureState::Enabled);
         QCOMPARE(parseWHPXFeatureState(
-                     QStringLiteral("Feature Name : HypervisorPlatform\\nState : Disabled")),
+                     QStringLiteral("Feature Name : HypervisorPlatform\nState : Disabled")),
                  WHPXFeatureState::Disabled);
         QCOMPARE(parseWHPXFeatureState(
                      QStringLiteral("Error: access denied")),
