@@ -77,9 +77,11 @@ bool VmLifecycleController::stop(const QString &vmId, QString *error)
         if (error) *error = QStringLiteral("This VM already has an operation in progress.");
         return false;
     }
-    if (m_backend->state(vmId) != VmRuntimeState::Running &&
-        stateFor(vmId) != VmRuntimeState::Running) {
-        if (error) *error = QStringLiteral("The VM is not known to be running.");
+    // Persisted runtime state is only a recovery hint. After an app restart it
+    // must never authorize a stop request without live backend confirmation.
+    if (m_backend->state(vmId) != VmRuntimeState::Running) {
+        if (error) *error = QStringLiteral(
+            "The backend must confirm that this VM is running before it can be stopped.");
         return false;
     }
     VmConfig config;
