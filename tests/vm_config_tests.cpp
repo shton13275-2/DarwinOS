@@ -14,6 +14,7 @@
 #include <QStandardPaths>
 #include <QtTest>
 #include <utility>
+#include <cstdio>
 
 class FakeBackend final : public VirtualizationBackend
 {
@@ -350,6 +351,21 @@ private slots:
     }
 };
 
-QTEST_GUILESS_MAIN(VmConfigTests)
+int main(int argc, char *argv[])
+{
+    std::fprintf(stderr, "[VmConfigTests] entered main\\n");
+    std::fflush(stderr);
+
+    QCoreApplication app(argc, argv);
+    std::fprintf(stderr, "[VmConfigTests] QCoreApplication constructed\\n");
+    std::fflush(stderr);
+
+    VmConfigTests tests;
+    const int result = QTest::qExec(&tests, argc, argv);
+
+    std::fprintf(stderr, "[VmConfigTests] QTest::qExec returned %d\\n", result);
+    std::fflush(stderr);
+    return result;
+}
 
 #include "vm_config_tests.moc"
