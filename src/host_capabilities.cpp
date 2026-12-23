@@ -166,19 +166,19 @@ QString HostCapabilities::summary() const
     QString result = QStringLiteral("Host: %1 (%2)")
                          .arg(operatingSystem, architecture);
 
-    result += QStringLiteral("\\nCPU model: %1")
+    result += QStringLiteral("\nCPU model: %1")
                   .arg(cpuModel.isEmpty() ? QStringLiteral("unavailable") : cpuModel);
     if (cpuFeatureProbeAvailable) {
         const auto availability = [](bool available) {
             return available ? QStringLiteral("available")
                              : QStringLiteral("not exposed to Windows");
         };
-        result += QStringLiteral("\\nWindows-visible CPU features: SSE4.2=%1, AVX=%2, AVX2=%3")
+        result += QStringLiteral("\nWindows-visible CPU features: SSE4.2=%1, AVX=%2, AVX2=%3")
                       .arg(availability(cpuSse42),
                            availability(cpuAvx),
                            availability(cpuAvx2));
     } else {
-        result += QStringLiteral("\\nWindows-visible CPU features: unknown");
+        result += QStringLiteral("\nWindows-visible CPU features: unknown");
     }
     if (isWindows) {
         result += QStringLiteral("\nCPU virtualization available to Windows: %1")
