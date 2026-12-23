@@ -74,3 +74,18 @@ python scripts/validate-darwinos-assets.py `
 The `opencore-schema` report check records the validator output and fails the overall result when `ocvalidate` returns a non-zero exit code or cannot be run. Always use the validator shipped with the matching OpenCore version; newer validators may reject older configurations.
 
 GitHub Actions downloads the official OpenCore 1.0.8 release and runs its `ocvalidate.exe` against that release's own `Docs/Sample.plist`. This verifies the official validator toolchain in CI. It does **not** validate a developer's private EFI unless that EFI is explicitly supplied to the local command above. No private EFI or Recovery files are uploaded, and no guest OS is booted.
+
+
+## Validate a standalone config.plist
+
+You can validate a config file without copying or mounting the complete EFI volume:
+
+```powershell
+python scripts/validate-darwinos-assets.py `
+  --config-plist "C:\DarwinOS\config.plist" `
+  --require-config `
+  --ocvalidate "C:\OpenCore-1.0.8-RELEASE\Utilities\ocvalidate\ocvalidate.exe" `
+  --report "artifacts\opencore-schema-report.json"
+```
+
+Use an `ocvalidate` executable from the exact same OpenCore release as the EFI configuration. The report contains the plist parse result and the schema validator's output. GitHub Actions exercises this same Python command against the official release's bundled Sample.plist and uploads its JSON report. No private user configuration is uploaded.
