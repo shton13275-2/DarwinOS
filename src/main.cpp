@@ -505,11 +505,8 @@ int main(int argc, char *argv[])
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
                      &window, [hostWatcher, hostStatus, &backend] {
         const HostCapabilities capabilities = hostWatcher->result();
-        const bool whpxReady = capabilities.isWindows &&
-            capabilities.qemuWHPXSupported &&
-            capabilities.whpxFeatureState == WHPXFeatureState::Enabled;
-        backend.setAccelerator(whpxReady ? QStringLiteral("whpx")
-                                         : QStringLiteral("tcg"));
+        backend.setAccelerator(capabilities.canUseWHPX() ? QStringLiteral("whpx")
+                                                         : QStringLiteral("tcg"));
         hostStatus->setText(capabilities.summary());
         hostWatcher->deleteLater();
     });
