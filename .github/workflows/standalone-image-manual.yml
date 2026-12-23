@@ -43,7 +43,7 @@ jobs:
       - name: Install UEFI smoke-test tooling
         run: |
           sudo apt-get update
-          sudo apt-get install --yes qemu-system-x86 ovmf xorriso
+          sudo apt-get install --yes qemu-system-x86 ovmf xorriso mtools
 
       - name: Build Debian 13 live image in native Debian environment
         run: |
@@ -128,10 +128,11 @@ jobs:
             --serial-log dist/qemu-uefi-serial.log \
             --timeout 120
 
-      - name: Upload standalone host prototype
+      - name: Upload standalone host prototype and diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: DarwinOS-Debian13-host-prototype-amd64
           path: dist/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
