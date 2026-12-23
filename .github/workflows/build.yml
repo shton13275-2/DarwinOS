@@ -57,9 +57,6 @@ jobs:
           if (-not $validator) { throw "ocvalidate.exe was not found in the official OpenCore release archive." }
           if (-not (Test-Path -LiteralPath $sample -PathType Leaf)) { throw "Official Docs/Sample.plist was not found." }
 
-          & $validator.FullName --version
-          if ($LASTEXITCODE -ne 0) { throw "ocvalidate --version failed with exit code $LASTEXITCODE." }
-
           & $validator.FullName $sample
           if ($LASTEXITCODE -ne 0) { throw "Official Sample.plist failed ocvalidate with exit code $LASTEXITCODE." }
 
