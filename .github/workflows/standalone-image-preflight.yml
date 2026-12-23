@@ -1,0 +1,45 @@
+name: Standalone Image Preflight
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/standalone-image-pipeline"
+    paths:
+      - ".github/workflows/standalone-image.yml"
+      - ".github/workflows/standalone-image-preflight.yml"
+      - "scripts/validate-standalone-iso.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/standalone-image.yml"
+      - ".github/workflows/standalone-image-preflight.yml"
+      - "scripts/validate-standalone-iso.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-standalone-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate standalone image scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+
+      - name: Validate shell syntax
+        run: bash -n scripts/validate-standalone-iso.sh
+
+      - name: Run ShellCheck
+        run: shellcheck --severity=style scripts/validate-standalone-iso.sh
+
+      - name: Validate workflow YAML syntax
+        run: ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/standalone-image.yml"); YAML.parse_file(".github/workflows/standalone-image-preflight.yml")'
