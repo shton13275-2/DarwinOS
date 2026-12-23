@@ -240,6 +240,14 @@ private slots:
         QVERIFY(!assets.isValid(&reason));
         QVERIFY(reason.contains(QStringLiteral("Installer ISO")));
 
+        assets.installerIso = makeFile(QStringLiteral("empty-installer.iso"));
+        QFile emptyIso(assets.installerIso);
+        QVERIFY(emptyIso.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        emptyIso.close();
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("Installer ISO")));
+        QVERIFY(reason.contains(QStringLiteral("empty or unreadable")));
+
         QemuBootAssets incomplete;
         incomplete.installerIso = makeFile(QStringLiteral("standalone-installer.iso"));
         QVERIFY(!incomplete.isValid(&reason));
