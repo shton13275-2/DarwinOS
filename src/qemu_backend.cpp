@@ -65,17 +65,16 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
   args << "-device" << "e1000-82545em,netdev=net0";
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=1,file=%1").arg(qemuOptionPath(assets.ovmfVars));
-  args << "-device" << "ich9-ahci,id=sata";
   args << "-drive" << QStringLiteral("if=none,id=opencore,format=raw,file=%1").arg(qemuOptionPath(assets.openCoreDisk));
-  args << "-device" << "ide-hd,bus=sata.2,drive=opencore,bootindex=1";
+  args << "-device" << "ide-hd,bus=ide.2,drive=opencore,bootindex=1";
   args << "-drive" << QStringLiteral("if=none,id=system,format=qcow2,file=%1").arg(qemuOptionPath(assets.systemDisk));
   if(!assets.installerIso.trimmed().isEmpty()){
    args << "-drive" << QStringLiteral("if=none,id=installer,media=cdrom,readonly=on,format=raw,file=%1").arg(qemuOptionPath(assets.installerIso));
-   args << "-device" << "ide-cd,bus=sata.1,drive=installer,bootindex=2";
+   args << "-device" << "ide-cd,bus=ide.1,drive=installer,bootindex=2";
   }
   args << "-device" << (assets.installerIso.trimmed().isEmpty()
-      ? QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")
-      : QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=3"));
+      ? QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=2")
+      : QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=3"));
   args << "-boot" << "menu=on";
  } else {
   args << "-display" << "none";
