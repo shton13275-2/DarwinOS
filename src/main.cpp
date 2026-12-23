@@ -505,8 +505,11 @@ int main(int argc, char *argv[])
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
                      &window, [hostWatcher, hostStatus, &backend] {
         const HostCapabilities capabilities = hostWatcher->result();
-        backend.setAccelerator(capabilities.canUseWHPX() ? QStringLiteral("whpx")
-                                                         : QStringLiteral("tcg"));
+        const QString accelerator = capabilities.canUseWHPX()
+            ? QStringLiteral("whpx")
+            : (capabilities.canUseKVM() ? QStringLiteral("kvm")
+                                        : QStringLiteral("tcg"));
+        backend.setAccelerator(accelerator);
         hostStatus->setText(capabilities.summary());
         hostWatcher->deleteLater();
     });
