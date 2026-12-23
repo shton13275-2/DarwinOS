@@ -83,7 +83,7 @@ if (-not [string]::IsNullOrWhiteSpace($EfiSource)) {
     if (-not $efiRoot -or -not (Test-Path -LiteralPath (Join-Path $efiRoot.Path "EFI\OC\config.plist") -PathType Leaf)) {
         Write-Check "FAIL" "EFI source must contain EFI\OC\config.plist: $EfiSource"
     } else {
-        $configPath = Join-Path $efiRoot.Path "OC\config.plist"
+        $configPath = Join-Path $efiRoot.Path "EFI\OC\config.plist"
         try {
             $xml = New-Object System.Xml.XmlDocument
             $xml.Load($configPath)
