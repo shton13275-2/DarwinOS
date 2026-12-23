@@ -11,6 +11,7 @@
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -161,9 +162,23 @@ int main(int argc, char *argv[])
         return -1;
     };
 
+    const auto updateSelection = [&] {
+        const int index = selectedIndex();
+        const bool hasSelection = index >= 0;
+        editButton->setEnabled(hasSelection);
+        deleteButton->setEnabled(hasSelection);
+        startButton->setEnabled(hasSelection);
+        if (hasSelection)
+            status->setText(QStringLiteral("Configuration saved\\n") +
+                            configSummary(configs.at(index)));
+        else
+            status->setText(QStringLiteral("No virtual machines configured."));
+    };
+
     const auto refresh = [&] {
         const QString selectedId = vmList->currentItem()
             ? vmList->currentItem()->data(Qt::UserRole).toString() : QString();
+        const QSignalBlocker blocker(vmList);
         vmList->clear();
         int restoreRow = -1;
         for (int i = 0; i < configs.size(); ++i) {
@@ -172,19 +187,9 @@ int main(int argc, char *argv[])
             if (configs.at(i).id == selectedId)
                 restoreRow = i;
         }
-        if (!configs.isEmpty()) {
+        if (!configs.isEmpty())
             vmList->setCurrentRow(restoreRow >= 0 ? restoreRow : 0);
-        }
-        const int index = selectedIndex();
-        const bool hasSelection = index >= 0;
-        editButton->setEnabled(hasSelection);
-        deleteButton->setEnabled(hasSelection);
-        startButton->setEnabled(hasSelection);
-        if (hasSelection)
-            status->setText(QStringLiteral("Configuration saved\n") +
-                            configSummary(configs.at(index)));
-        else
-            status->setText(QStringLiteral("No virtual machines configured."));
+        updateSelection();
     };
 
     const auto persist = [&]() -> bool {
@@ -197,7 +202,7 @@ int main(int argc, char *argv[])
     };
 
     QObject::connect(vmList, &QListWidget::currentRowChanged, &window,
-                     [&](int) { refresh(); });
+                     [&](int) { updateSelection(); });
 
     QObject::connect(addButton, &QPushButton::clicked, &window, [&] {
         VmConfig fresh;
