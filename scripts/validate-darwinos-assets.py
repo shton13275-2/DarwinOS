@@ -105,6 +105,63 @@ def validate_config_diagnostics(config, report):
         "enabledUefiDriverEntries": enabled_drivers,
         "platformInfoIdentifiersRedacted": True,
     }
+
+    # macOS 26 recovery readiness hints. These are warnings, not schema errors:
+    # the validator cannot prove binary compatibility from a plist alone.
+    enabled_driver_paths = []
+    for item in drivers:
+        if isinstance(item, str):
+            enabled_driver_paths.append(item)
+        elif isinstance(item, dict) and item.get("Enabled", True) is not False:
+            path = item.get("Path")
+            if isinstance(path, str) and path.strip():
+                enabled_driver_paths.append(path)
+    enabled_driver_names = {Path(path).name.casefold() for path in enabled_driver_paths}
+
+    if "openruntime.efi" not in enabled_driver_names:
+        add_check(report, "opencore-openruntime", "warning",
+                  "OpenRuntime.efi is not listed as an enabled UEFI driver")
+    else:
+        add_check(report, "opencore-openruntime", "passed",
+                  "OpenRuntime.efi is listed as an enabled UEFI driver")
+
+    if not ({"hfsplus.efi", "openhfsplus.efi"} & enabled_driver_names):
+        add_check(report, "opencore-hfs-driver", "warning",
+                  "No enabled HFS+ UEFI driver was found; Recovery DMG discovery may fail")
+    else:
+        add_check(report, "opencore-hfs-driver", "passed",
+                  "An HFS+ UEFI driver is listed as enabled")
+
+    enabled_kext_names = {
+        Path(item.get("BundlePath", "")).name.casefold()
+        for item in kernel_add
+        if isinstance(item, dict)
+        and item.get("Enabled") is True
+        and isinstance(item.get("BundlePath"), str)
+    }
+    if "virtualsmc.kext" not in enabled_kext_names:
+        add_check(report, "opencore-virtualsmc", "warning",
+                  "VirtualSMC.kext is not listed as enabled; confirm the selected SMC implementation")
+    else:
+        add_check(report, "opencore-virtualsmc", "passed",
+                  "VirtualSMC.kext is listed as enabled")
+    if "virtualsmc.kext" in enabled_kext_names and "lilu.kext" not in enabled_kext_names:
+        add_check(report, "opencore-virtualsmc-dependency", "warning",
+                  "VirtualSMC is enabled without Lilu; verify the required dependency is present")
+    elif "virtualsmc.kext" in enabled_kext_names:
+        add_check(report, "opencore-virtualsmc-dependency", "passed",
+                  "Lilu.kext is also listed as enabled with VirtualSMC")
+
+    platform_info = config.get("PlatformInfo", {})
+    generic = platform_info.get("Generic", {}) if isinstance(platform_info, dict) else {}
+    product_name = generic.get("SystemProductName") if isinstance(generic, dict) else None
+    if not isinstance(product_name, str) or not product_name.strip():
+        add_check(report, "opencore-smbios-product", "warning",
+                  "PlatformInfo -> Generic -> SystemProductName is empty")
+    else:
+        # Only report presence; never include serial, MLB, ROM, or UUID values.
+        add_check(report, "opencore-smbios-product", "passed",
+                  "PlatformInfo -> Generic -> SystemProductName is configured")
     if acpi_add and enabled_acpi == 0:
         add_check(report, "opencore-acpi-enabled", "warning",
                   "ACPI -> Add contains entries, but all are disabled")
