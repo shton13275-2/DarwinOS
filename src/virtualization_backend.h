@@ -3,7 +3,7 @@
 #include "vm_config.h"
 #include <QString>
 
-enum class VmRuntimeState { Unsupported, Stopped, Starting, Running, Stopping, Error };
+enum class VmRuntimeState { Unknown, Unsupported, Stopped, Starting, Running, Stopping, Error };
 
 struct BackendResult
 {
