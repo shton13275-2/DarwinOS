@@ -342,6 +342,26 @@ private slots:
         QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Stopped);
     }
 
+    void lifecycleControllerRequiresBackendConfirmedRunningStateForStop()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Unverified running VM");
+
+        // Simulate a stale persisted Running state while the live backend says Stopped.
+        QVERIFY2(controller.start(config), "Initial fake start should be accepted.");
+        backend.completeStart(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+
+        // The backend now reports Stopped, but the controller's persisted state is Running.
+        backend.states.insert(config.id, VmRuntimeState::Stopped);
+        QString error;
+        QVERIFY(!controller.stop(config.id, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+    }
+
     void lifecycleControllerRequiresBackendConfirmedStoppedState()
     {
         FakeBackend backend;
