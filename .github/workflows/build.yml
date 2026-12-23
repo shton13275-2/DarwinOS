@@ -28,6 +28,21 @@ jobs:
         shell: pwsh
         run: ./tests/setup-automation.tests.ps1
 
+  qemu-qmp-smoke:
+    name: QEMU QMP Smoke Test (no guest boot)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86
+
+      - name: Verify QEMU and QMP lifecycle
+        run: python3 tests/qemu-qmp-smoke.py
+
   build:
     runs-on: windows-latest
     steps:
