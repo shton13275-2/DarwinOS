@@ -32,5 +32,6 @@ struct HostCapabilities
     bool qemuWHPXSupported = false;
 
     static HostCapabilities detect();
+    bool canUseWHPX() const;
     QString summary() const;
 };
