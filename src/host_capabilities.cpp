@@ -168,6 +168,13 @@ HostCapabilities HostCapabilities::detect()
     return result;
 }
 
+bool HostCapabilities::canUseWHPX() const
+{
+    return isWindows && qemuAvailable && qemuWHPXSupported &&
+           virtualizationAvailableToWindows &&
+           whpxFeatureState == WHPXFeatureState::Enabled;
+}
+
 QString HostCapabilities::summary() const
 {
     QString result = QStringLiteral("Host: %1 (%2)")
