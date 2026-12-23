@@ -1,5 +1,6 @@
 #include "host_capabilities.h"
 
+#include <QFile>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringList>
@@ -126,6 +127,16 @@ HostCapabilities HostCapabilities::detect()
 #endif
 #endif
 
+#ifdef Q_OS_LINUX
+    result.isLinux = true;
+    // Opening /dev/kvm read-write checks device presence and current-user access.
+    // The descriptor is closed immediately; this probe does not create a VM.
+    QFile kvmDevice(QStringLiteral("/dev/kvm"));
+    result.kvmDeviceAvailable = kvmDevice.open(QIODevice::ReadWrite);
+    if (result.kvmDeviceAvailable)
+        kvmDevice.close();
+#endif
+
 #ifdef Q_OS_WIN
     result.isWindows = true;
     // PF_VIRT_FIRMWARE_ENABLED: virtualization is enabled in firmware and
@@ -157,6 +168,8 @@ HostCapabilities HostCapabilities::detect()
                                     QStringLiteral("help")}, 1500, 2000);
         result.qemuWHPXSupported =
             accelerators.contains(QStringLiteral("whpx"), Qt::CaseInsensitive);
+        result.qemuKvmSupported =
+            accelerators.contains(QStringLiteral("kvm"), Qt::CaseInsensitive);
 
         // Query the CPU models supported by this exact QEMU binary. This is
         // diagnostic only: it does not change the VM's selected CPU model.
@@ -173,6 +186,11 @@ bool HostCapabilities::canUseWHPX() const
     return isWindows && qemuAvailable && qemuWHPXSupported &&
            virtualizationAvailableToWindows &&
            whpxFeatureState == WHPXFeatureState::Enabled;
+}
+
+bool HostCapabilities::canUseKVM() const
+{
+    return isLinux && qemuAvailable && qemuKvmSupported && kvmDeviceAvailable;
 }
 
 QString HostCapabilities::summary() const
@@ -216,6 +234,12 @@ QString HostCapabilities::summary() const
         break;
     }
 
+    if (isLinux) {
+        result += QStringLiteral("\nKVM device (/dev/kvm): %1")
+                      .arg(kvmDeviceAvailable ? QStringLiteral("accessible")
+                                               : QStringLiteral("missing or inaccessible"));
+    }
+
     result += QStringLiteral("\nQEMU: ");
     if (qemuAvailable) {
         result += qemuVersion;
@@ -223,6 +247,11 @@ QString HostCapabilities::summary() const
         result += QStringLiteral("\nWHPX support in QEMU build: %1")
                       .arg(qemuWHPXSupported ? QStringLiteral("yes")
                                              : QStringLiteral("not detected"));
+        if (isLinux) {
+            result += QStringLiteral("\nKVM support in QEMU build: %1")
+                          .arg(qemuKvmSupported ? QStringLiteral("yes")
+                                                : QStringLiteral("not detected"));
+        }
         if (!qemuCpuHelp.isEmpty()) {
             const QStringList cpuHelpLines =
                 qemuCpuHelp.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
