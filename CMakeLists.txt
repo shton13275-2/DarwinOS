@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(DarwinOSLite VERSION 0.4.0 LANGUAGES CXX)
+project(DarwinOSLite VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,10 @@ qt_add_executable(DarwinOSLite
     src/config_store.cpp
     src/virtualization_backend.h
     src/virtualization_backend.cpp
+    src/runtime_state.h
+    src/runtime_state.cpp
+    src/vm_lifecycle_controller.h
+    src/vm_lifecycle_controller.cpp
 )
 
 target_link_libraries(DarwinOSLite PRIVATE Qt6::Widgets)
@@ -37,6 +41,14 @@ if(BUILD_TESTING)
         src/config_store.cpp
         src/virtualization_backend.h
         src/virtualization_backend.cpp
+        src/runtime_state.h
+        src/runtime_state.cpp
+        src/vm_lifecycle_controller.h
+        src/vm_lifecycle_controller.cpp
+    )
+
+    set_target_properties(VmConfigTests PROPERTIES
+        WIN32_EXECUTABLE FALSE
     )
 
     target_include_directories(VmConfigTests PRIVATE src)
@@ -46,5 +58,6 @@ if(BUILD_TESTING)
         Qt6::Test
     )
 
-    add_test(NAME VmConfigTests COMMAND VmConfigTests)
+    # Let Qt Test use its default text logger; avoid custom output routing.
+    add_test(NAME VmConfigTests COMMAND VmConfigTests -o ${CMAKE_CURRENT_BINARY_DIR}/VmConfigTests.txt,txt -v2)
 endif()

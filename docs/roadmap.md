@@ -24,14 +24,27 @@
 - [x] Add a safe unavailable-backend implementation.
 - [x] Route Start requests through the backend interface.
 - [x] Test that an unavailable backend never claims a VM started or stopped.
-- [ ] Verify the complete Windows build and test suite in CI.
+- [x] Verify the complete Windows build and test suite in CI (Run #76).
 - [ ] Implement a real backend only after confirming a supported host environment.
 
 ## Milestone 0.5 — Runtime lifecycle
-- [ ] Persist or reconstruct VM runtime status safely.
-- [ ] Add asynchronous start/stop operations for a supported backend.
-- [ ] Surface backend logs and actionable errors.
-- [ ] Prevent conflicting operations on the same VM.
+- [x] Define the state machine, conflict rules, logging requirements, and crash-recovery policy in [runtime-lifecycle.md](runtime-lifecycle.md).
+- [x] Add runtime snapshot model and versioned persistence with conservative crash recovery.
+- [x] Add tests for active-state recovery and bounded log storage.
+- [x] Add lifecycle coordinator with per-VM operation locking and operation IDs.
+- [x] Define asynchronous backend completion so implementations do not block the UI thread.
+- [x] Connect runtime state and timestamped logs to the Start/Stop UI controls.
+- [x] Add fake-backend tests for successful start/stop and duplicate start prevention.
+- [x] Add fake-backend tests for backend failures, backend-confirmed restart eligibility, and stale completions.
+- [x] Verify the updated Windows build and test suite in CI (Run #76).
+
+## Milestone 0.6 — Real backend integration
+- [x] Research candidate backends and document host/guest and licensing constraints in [backend-selection.md](backend-selection.md).
+- [ ] Confirm a supported host OS and hardware environment.
+- [ ] Select an existing virtualization backend suitable for that host.
+- [ ] Add backend capability detection and actionable setup errors.
+- [ ] Add VM boot media and storage configuration only when required by the selected backend.
+- [ ] Verify start, stop, and guest shutdown on a real host.
 
 ## Longer-term research
 - [ ] Evaluate platform constraints and Apple's licensing requirements.

@@ -1,15 +1,69 @@
 #include "config_store.h"
 #include "vm_config.h"
 #include "virtualization_backend.h"
+#include "runtime_state.h"
+#include "vm_lifecycle_controller.h"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QtTest>
+#include <cstdio>
+#include <QHash>
+#include <utility>
+
+class FakeBackend final : public VirtualizationBackend
+{
+public:
+    QString id() const override { return QStringLiteral("fake"); }
+    QString displayName() const override { return QStringLiteral("Fake backend"); }
+    bool isAvailable(QString *reason = nullptr) const override
+    {
+        if (reason) reason->clear();
+        return true;
+    }
+    VmRuntimeState state(const QString &vmId) const override
+    {
+        return states.value(vmId, VmRuntimeState::Stopped);
+    }
+    void startAsync(const VmConfig &config, Completion completion) override
+    {
+        lastConfig = config;
+        lastStartCompletion = completion;
+        pendingStart = std::move(completion);
+    }
+    void stopAsync(const QString &vmId, Completion completion) override
+    {
+        pendingVmId = vmId;
+        pendingStop = std::move(completion);
+    }
+    void completeStart(bool success = true)
+    {
+        states.insert(lastConfig.id, success ? VmRuntimeState::Running : VmRuntimeState::Stopped);
+        auto callback = std::move(pendingStart);
+        if (callback) callback({success, success ? QStringLiteral("Started")
+                                                  : QStringLiteral("Start failed")});
+    }
+    void completeStop(bool success = true)
+    {
+        states.insert(pendingVmId, success ? VmRuntimeState::Stopped : VmRuntimeState::Running);
+        auto callback = std::move(pendingStop);
+        if (callback) callback({success, success ? QStringLiteral("Stopped")
+                                                  : QStringLiteral("Stop failed")});
+    }
+
+    VmConfig lastConfig;
+    QString pendingVmId;
+    Completion pendingStart;
+    Completion lastStartCompletion;
+    Completion pendingStop;
+    QHash<QString, VmRuntimeState> states;
+};
+
 
 class VmConfigTests final : public QObject
 {
@@ -18,13 +72,35 @@ class VmConfigTests final : public QObject
 private slots:
     void initTestCase()
     {
+        std::fprintf(stderr, "[TEST-SLOT] initTestCase\n");
+        std::fflush(stderr);
         QCoreApplication::setApplicationName(QStringLiteral("DarwinOSLiteTests"));
         QCoreApplication::setOrganizationName(QStringLiteral("DarwinOS"));
         QStandardPaths::setTestModeEnabled(true);
     }
 
+    // Keep each test independent even when an earlier assertion fails.
+    void init()
+    {
+        std::fprintf(stderr, "[TEST-SLOT] init\n");
+        std::fflush(stderr);
+        QFile::remove(ConfigStore::filePath());
+        QDir(RuntimeStateStore::filePath()).removeRecursively();
+        QFile::remove(RuntimeStateStore::filePath());
+    }
+
+    void cleanup()
+    {
+        std::fprintf(stderr, "[TEST-SLOT] cleanup\n");
+        std::fflush(stderr);
+        QFile::remove(ConfigStore::filePath());
+        QFile::remove(RuntimeStateStore::filePath());
+    }
+
     void defaultConfigurationIsValid()
     {
+        std::fprintf(stderr, "[TEST-SLOT] defaultConfigurationIsValid\n");
+        std::fflush(stderr);
         const VmConfig config;
         QString error;
         QVERIFY2(config.isValid(&error), qPrintable(error));
@@ -35,12 +111,17 @@ private slots:
 
     void rejectsInvalidValues()
     {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsInvalidValues\n");
+        std::fflush(stderr);
         VmConfig config;
         QString error;
         config.name = QStringLiteral("   ");
         QVERIFY(!config.isValid(&error));
         QVERIFY(!error.isEmpty());
 
+        config = VmConfig{};
+        config.id.clear();
+        QVERIFY(!config.isValid(&error));
         config = VmConfig{};
         config.cpuCores = 0;
         QVERIFY(!config.isValid(&error));
@@ -57,6 +138,8 @@ private slots:
 
     void savesAndLoadsConfiguration()
     {
+        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsConfiguration\n");
+        std::fflush(stderr);
         VmConfig expected;
         expected.name = QStringLiteral("Test macOS VM");
         expected.cpuCores = 6;
@@ -77,6 +160,8 @@ private slots:
 
     void savesAndLoadsMultipleVMs()
     {
+        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsMultipleVMs\n");
+        std::fflush(stderr);
         VmConfig first;
         first.name = QStringLiteral("Development VM");
         VmConfig second;
@@ -97,6 +182,8 @@ private slots:
 
     void rejectsDuplicateVmNames()
     {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsDuplicateVmNames\n");
+        std::fflush(stderr);
         VmConfig first;
         first.name = QStringLiteral("Same Name");
         VmConfig second;
@@ -109,6 +196,8 @@ private slots:
 
     void migratesLegacySingleVmFile()
     {
+        std::fprintf(stderr, "[TEST-SLOT] migratesLegacySingleVmFile\n");
+        std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         const QFileInfo info(path);
         QVERIFY(QDir().mkpath(info.absolutePath()));
@@ -140,15 +229,53 @@ private slots:
 
     void refusesToSaveInvalidConfiguration()
     {
+        std::fprintf(stderr, "[TEST-SLOT] refusesToSaveInvalidConfiguration\n");
+        std::fflush(stderr);
         VmConfig invalid;
         invalid.cpuCores = 0;
         QString error;
         QVERIFY(!ConfigStore::save(invalid, &error));
         QVERIFY(!error.isEmpty());
+
+        invalid = VmConfig{};
+        invalid.id.clear();
+        QVERIFY(!ConfigStore::save(invalid, &error));
+        QVERIFY(!error.isEmpty());
+    }
+
+    void rejectsMissingIdInCurrentCollection()
+    {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsMissingIdInCurrentCollection\n");
+        std::fflush(stderr);
+        const QString path = ConfigStore::filePath();
+        QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+
+        QJsonObject vm;
+        vm.insert(QStringLiteral("schemaVersion"), 1);
+        vm.insert(QStringLiteral("name"), QStringLiteral("Missing ID"));
+        vm.insert(QStringLiteral("cpuCores"), 2);
+        vm.insert(QStringLiteral("memoryMiB"), 4096);
+        vm.insert(QStringLiteral("diskGiB"), 64);
+        QJsonObject root;
+        root.insert(QStringLiteral("schemaVersion"), 2);
+        root.insert(QStringLiteral("vms"), QJsonArray{vm});
+
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QJsonDocument(root).toJson());
+        file.close();
+
+        QList<VmConfig> loaded;
+        QString error;
+        QVERIFY(!ConfigStore::loadAll(&loaded, &error));
+        QVERIFY(!error.isEmpty());
+        file.remove();
     }
 
     void unavailableBackendNeverClaimsToStart()
     {
+        std::fprintf(stderr, "[TEST-SLOT] unavailableBackendNeverClaimsToStart\n");
+        std::fflush(stderr);
         UnavailableBackend backend;
         VmConfig config;
         QString reason;
@@ -157,18 +284,23 @@ private slots:
         QVERIFY(!reason.isEmpty());
         QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
 
-        const BackendResult startResult = backend.start(config);
+        BackendResult startResult;
+        backend.startAsync(config, [&](const BackendResult &result) { startResult = result; });
         QVERIFY(!startResult.success);
         QVERIFY(!startResult.message.isEmpty());
         QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
 
-        const BackendResult stopResult = backend.stop(config.id);
+        BackendResult stopResult;
+        backend.stopAsync(config.id, [&](const BackendResult &result) { stopResult = result; });
         QVERIFY(!stopResult.success);
+        QVERIFY(!stopResult.message.isEmpty());
         QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
     }
 
     void rejectsMalformedConfigurationFile()
     {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsMalformedConfigurationFile\n");
+        std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         const QFileInfo info(path);
         QVERIFY(QDir().mkpath(info.absolutePath()));
@@ -184,8 +316,180 @@ private slots:
         QVERIFY(!error.isEmpty());
         file.remove();
     }
+
+    void lifecycleControllerCoordinatesAsyncStartAndStop()
+    {
+        std::fprintf(stderr, "[TEST-SLOT] lifecycleControllerCoordinatesAsyncStartAndStop\n");
+        std::fflush(stderr);
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Lifecycle test VM");
+        config.memoryMiB = 4096;
+
+        QString error;
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+        QCOMPARE(backend.lastConfig.memoryMiB, config.memoryMiB);
+        QVERIFY(!controller.start(config, &error));
+
+        backend.completeStart();
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+
+        QVERIFY2(controller.stop(config.id, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Stopping);
+        backend.completeStop();
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Stopped);
+    }
+
+    void lifecycleControllerRequiresBackendConfirmedRunningStateForStop()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Unverified running VM");
+
+        // Simulate a stale persisted Running state while the live backend says Stopped.
+        QVERIFY2(controller.start(config), "Initial fake start should be accepted.");
+        backend.completeStart(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+
+        // The backend now reports Stopped, but the controller's persisted state is Running.
+        backend.states.insert(config.id, VmRuntimeState::Stopped);
+        QString error;
+        QVERIFY(!controller.stop(config.id, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+    }
+
+    void lifecycleControllerRequiresBackendConfirmedStoppedState()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Unverified VM");
+        backend.states.insert(config.id, VmRuntimeState::Unknown);
+
+        QString error;
+        QVERIFY(!controller.start(config, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Unknown);
+
+        backend.states.insert(config.id, VmRuntimeState::Stopped);
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+    }
+
+    void lifecycleControllerRecordsFailureAndIgnoresStaleCompletion()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Failure and stale callback VM");
+
+        QString error;
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        backend.completeStart(false);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Error);
+        QCOMPARE(backend.states.value(config.id), VmRuntimeState::Stopped);
+
+        // A retry is allowed only because the backend independently confirms Stopped.
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        const auto staleCompletion = backend.lastStartCompletion;
+        backend.completeStart(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+
+        QVERIFY2(controller.stop(config.id, &error), qPrintable(error));
+        backend.completeStop(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Stopped);
+
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+
+        // A duplicate callback from the previous operation must not finish this one.
+        staleCompletion({false, QStringLiteral("Late stale failure")});
+        QCoreApplication::processEvents();
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+
+        backend.completeStart(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+    }
+
+    void lifecycleControllerReportsRuntimePersistenceFailure()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Persistence failure VM");
+
+        const QString runtimePath = RuntimeStateStore::filePath();
+        QVERIFY(QDir().mkpath(runtimePath));
+
+        QSignalSpy failureSpy(&controller, &VmLifecycleController::persistenceFailed);
+        QString error;
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(failureSpy.count(), 1);
+        const QList<QVariant> arguments = failureSpy.takeFirst();
+        QCOMPARE(arguments.at(0).toString(), config.id);
+        QVERIFY(!arguments.at(1).toString().isEmpty());
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+
+        QDir(runtimePath).removeRecursively();
+    }
+
+    void runtimeSnapshotRecoversActiveStatesAsUnknown()
+    {
+        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotRecoversActiveStatesAsUnknown\n");
+        std::fflush(stderr);
+        VmRuntimeRecord running;
+        running.vmId = QStringLiteral("vm-running");
+        running.lastKnownState = VmRuntimeState::Running;
+        running.lastTransitionUtc = QStringLiteral("2026-12-23T00:00:00Z");
+        running.lastMessage = QStringLiteral("Guest process started");
+
+        VmRuntimeRecord stopped;
+        stopped.vmId = QStringLiteral("vm-stopped");
+        stopped.lastKnownState = VmRuntimeState::Stopped;
+
+        QString error;
+        QVERIFY2(RuntimeStateStore::saveAll({running, stopped}, &error), qPrintable(error));
+
+        QList<VmRuntimeRecord> loaded;
+        QVERIFY2(RuntimeStateStore::loadAll(&loaded, &error), qPrintable(error));
+        QCOMPARE(loaded.size(), 2);
+        QCOMPARE(loaded.at(0).lastKnownState, VmRuntimeState::Unknown);
+        QCOMPARE(loaded.at(0).lastMessage, running.lastMessage);
+        QCOMPARE(loaded.at(1).lastKnownState, VmRuntimeState::Stopped);
+    }
+
+    void runtimeSnapshotBoundsLogAndRejectsDuplicateIds()
+    {
+        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotBoundsLogAndRejectsDuplicateIds\n");
+        std::fflush(stderr);
+        VmRuntimeRecord record;
+        record.vmId = QStringLiteral("vm-log");
+        for (int i = 0; i < 205; ++i)
+            record.recentLog.append(QString::number(i));
+
+        QString error;
+        QVERIFY2(RuntimeStateStore::saveAll({record}, &error), qPrintable(error));
+        QList<VmRuntimeRecord> loaded;
+        QVERIFY2(RuntimeStateStore::loadAll(&loaded, &error), qPrintable(error));
+        QCOMPARE(loaded.first().recentLog.size(), 200);
+        QCOMPARE(loaded.first().recentLog.first(), QStringLiteral("5"));
+        QVERIFY(!RuntimeStateStore::saveAll({record, record}, &error));
+        QVERIFY(!error.isEmpty());
+    }
 };
 
-QTEST_GUILESS_MAIN(VmConfigTests)
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    VmConfigTests tests;
+    const int result = QTest::qExec(&tests, argc, argv);
+    std::fprintf(stderr, "[QTTEST-EXIT] %d\\n", result);
+    std::fflush(stderr);
+    return result;
+}
 
 #include "vm_config_tests.moc"

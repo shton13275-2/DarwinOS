@@ -10,6 +10,10 @@ bool VmConfig::isValid(QString *error) const
 
     if (schemaVersion != 1)
         return fail(QStringLiteral("Unsupported configuration version."));
+    if (id.trimmed().isEmpty())
+        return fail(QStringLiteral("VM ID cannot be empty."));
+    if (id.size() > 128)
+        return fail(QStringLiteral("VM ID is too long."));
     if (name.trimmed().isEmpty())
         return fail(QStringLiteral("VM name cannot be empty."));
     if (name.size() > 64)

@@ -1,5 +1,6 @@
 #include "config_store.h"
 #include "virtualization_backend.h"
+#include "vm_lifecycle_controller.h"
 
 #include <QApplication>
 #include <QDialog>
@@ -129,7 +130,9 @@ int main(int argc, char *argv[])
     auto *editButton = new QPushButton(QStringLiteral("Edit"), central);
     auto *deleteButton = new QPushButton(QStringLiteral("Delete"), central);
     auto *startButton = new QPushButton(QStringLiteral("START"), central);
+    auto *stopButton = new QPushButton(QStringLiteral("STOP"), central);
     startButton->setMinimumHeight(44);
+    stopButton->setMinimumHeight(44);
 
     auto *manageButtons = new QHBoxLayout();
     manageButtons->addWidget(addButton);
@@ -142,9 +145,13 @@ int main(int argc, char *argv[])
     layout->addWidget(vmList, 1);
     layout->addLayout(manageButtons);
     layout->addWidget(status);
-    layout->addWidget(startButton);
+    auto *runtimeButtons = new QHBoxLayout();
+    runtimeButtons->addWidget(startButton);
+    runtimeButtons->addWidget(stopButton);
+    layout->addLayout(runtimeButtons);
 
     UnavailableBackend backend;
+    VmLifecycleController lifecycle(&backend, &window);
 
     QList<VmConfig> configs;
     QString loadError;
@@ -170,13 +177,24 @@ int main(int argc, char *argv[])
         const bool hasSelection = index >= 0;
         editButton->setEnabled(hasSelection);
         deleteButton->setEnabled(hasSelection);
-        startButton->setEnabled(hasSelection);
-        if (hasSelection)
+        if (hasSelection) {
+            const QString id = configs.at(index).id;
+            const VmRuntimeState state = lifecycle.stateFor(id);
+            startButton->setEnabled(state != VmRuntimeState::Running &&
+                                    state != VmRuntimeState::Starting &&
+                                    state != VmRuntimeState::Stopping);
+            stopButton->setEnabled(state == VmRuntimeState::Running);
             status->setText(QStringLiteral("Configuration saved\n") +
                             configSummary(configs.at(index)) +
+                            QStringLiteral("\nRuntime: ") +
+                            RuntimeStateStore::stateToString(state) +
+                            QStringLiteral("\n") + lifecycle.messageFor(id) +
                             QStringLiteral("\nBackend: ") + backend.displayName());
-        else
+        } else {
+            startButton->setEnabled(false);
+            stopButton->setEnabled(false);
             status->setText(QStringLiteral("No virtual machines configured."));
+        }
     };
 
     const auto refresh = [&] {
@@ -267,13 +285,40 @@ int main(int argc, char *argv[])
         }
     });
 
+    QObject::connect(&lifecycle, &VmLifecycleController::runtimeChanged, &window,
+                     [&](const QString &vmId, VmRuntimeState, const QString &) {
+        const int index = selectedIndex();
+        if (index >= 0 && configs.at(index).id == vmId)
+            updateSelection();
+    });
+
+    QObject::connect(&lifecycle, &VmLifecycleController::persistenceFailed, &window,
+                     [&](const QString &vmId, const QString &error) {
+        const int index = selectedIndex();
+        if (index >= 0 && configs.at(index).id == vmId) {
+            status->setText(status->text() +
+                QStringLiteral("\n\nWarning: runtime state could not be saved: ") + error);
+        }
+    });
+
     QObject::connect(startButton, &QPushButton::clicked, &window, [&] {
         const int index = selectedIndex();
         if (index < 0)
             return;
-        const BackendResult result = backend.start(configs.at(index));
-        QMessageBox::information(
-            &window, QStringLiteral("Virtualization status"), result.message);
+        QString error;
+        if (!lifecycle.start(configs.at(index), &error))
+            QMessageBox::information(&window, QStringLiteral("Cannot start VM"), error);
+        updateSelection();
+    });
+
+    QObject::connect(stopButton, &QPushButton::clicked, &window, [&] {
+        const int index = selectedIndex();
+        if (index < 0)
+            return;
+        QString error;
+        if (!lifecycle.stop(configs.at(index).id, &error))
+            QMessageBox::information(&window, QStringLiteral("Cannot stop VM"), error);
+        updateSelection();
     });
 
     refresh();

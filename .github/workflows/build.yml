@@ -38,4 +38,26 @@ jobs:
         run: cmake --build build --config Release
 
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        shell: pwsh
+        run: |
+          ctest --test-dir build -C Release --output-on-failure --verbose
+          $ctestExitCode = $LASTEXITCODE
+          if ($ctestExitCode -ne 0) {
+            Write-Host "---- QtTest report ----"
+            $qtTestLog = "build/VmConfigTests.txt"
+            if (Test-Path $qtTestLog) {
+              Get-Content $qtTestLog
+            }
+
+            Write-Host "---- CTest LastTest.log ----"
+            $testLog = "build/Testing/Temporary/LastTest.log"
+            if (Test-Path $testLog) {
+              Get-Content $testLog
+            }
+
+            Write-Host "---- Direct test executable (default QtTest logger) ----"
+            & ".\build\Release\VmConfigTests.exe" -v2 2>&1 | ForEach-Object { Write-Host $_ }
+            $testExitCode = $LASTEXITCODE
+            Write-Host "Direct test exit code: $testExitCode"
+            exit $ctestExitCode
+          }
