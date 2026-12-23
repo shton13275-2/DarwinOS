@@ -148,7 +148,9 @@ void VmLifecycleController::setRecordState(const QString &vmId,
     while (record.recentLog.size() > kMaximumLogEntries)
         record.recentLog.removeFirst();
 
-    persist();
+    QString persistenceError;
+    if (!persist(&persistenceError))
+        emit persistenceFailed(vmId, persistenceError);
     emit runtimeChanged(vmId, state, record.lastMessage);
 }
 
