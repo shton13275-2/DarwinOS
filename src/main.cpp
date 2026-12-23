@@ -94,8 +94,8 @@ public:
         addFilePicker(QStringLiteral("Per-VM OVMF variables"), config.ovmfVarsPath,
                       QStringLiteral("Firmware variables (*.fd *.bin);;All files (*)"),
                       &ovmfVarsEdit);
-        addFilePicker(QStringLiteral("OpenCore EFI disk (raw)"), config.openCoreDiskPath,
-                      QStringLiteral("Raw disk images (*.raw *.img);;All files (*)"),
+        addFilePicker(QStringLiteral("OpenCore + Recovery disk (raw/VHDX)"), config.openCoreDiskPath,
+                      QStringLiteral("EFI disk images (*.raw *.img *.vhdx);;All files (*)"),
                       &openCoreDiskEdit);
         addFilePicker(QStringLiteral("macOS system disk (qcow2)"), config.systemDiskPath,
                       QStringLiteral("QCOW2 images (*.qcow2);;All files (*)"),

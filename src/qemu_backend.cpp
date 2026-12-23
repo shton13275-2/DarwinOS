@@ -58,6 +58,13 @@ static QString qemuOptionPath(QString path)
  path.replace(QLatin1Char(','),QStringLiteral(",,"));
  return path;
 }
+
+static QString openCoreDiskFormat(const QString &path)
+{
+ return QFileInfo(path).suffix().compare(QStringLiteral("vhdx"), Qt::CaseInsensitive) == 0
+     ? QStringLiteral("vhdx")
+     : QStringLiteral("raw");
+}
 QString QemuBackend::formatProcessExitDiagnostic(int exitCode, QProcess::ExitStatus status,
                                                      const QString &standardError)
 {
@@ -83,7 +90,8 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
   args << "-device" << "e1000-82545em,netdev=net0";
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=1,file=%1").arg(qemuOptionPath(assets.ovmfVars));
-  args << "-drive" << QStringLiteral("if=none,id=opencore,format=raw,file=%1").arg(qemuOptionPath(assets.openCoreDisk));
+  args << "-drive" << QStringLiteral("if=none,id=opencore,format=%1,readonly=on,file=%2")
+             .arg(openCoreDiskFormat(assets.openCoreDisk), qemuOptionPath(assets.openCoreDisk));
   args << "-device" << "ide-hd,bus=ide.2,drive=opencore,bootindex=1";
   args << "-drive" << QStringLiteral("if=none,id=system,format=qcow2,file=%1").arg(qemuOptionPath(assets.systemDisk));
   if(!assets.installerIso.trimmed().isEmpty()){

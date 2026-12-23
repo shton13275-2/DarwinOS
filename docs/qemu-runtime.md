@@ -6,13 +6,13 @@ Important: a running QEMU process does not prove that the guest OS has booted. T
 
 ## UEFI boot assets (Milestone 0.8)
 
-The QEMU backend can optionally receive four explicit boot assets: read-only OVMF code, writable OVMF variables, a raw OpenCore EFI disk image, and a writable qcow2 macOS system disk. When all four paths are supplied, the backend validates that each is an existing, non-empty, readable file before starting QEMU and attaches them as pflash plus devices on the Q35 machine's built-in ICH9 AHCI controller (the `ide.0`–`ide.5` ports); it does not add a second AHCI controller. The OpenCore disk is first in boot order. When boot assets are configured, QEMU uses its default graphical display backend with standard VGA so the OpenCore picker and installer UI can be visible; the no-assets QMP smoke-test mode remains headless. With no boot assets configured, the original minimal headless QMP smoke-test mode remains unchanged.
+The QEMU backend can optionally receive four explicit boot assets: read-only OVMF code, writable OVMF variables, an OpenCore EFI disk image (raw or VHDX), and a writable qcow2 macOS system disk. When all four paths are supplied, the backend validates that each is an existing, non-empty, readable file before starting QEMU and attaches them as pflash plus devices on the Q35 machine's built-in ICH9 AHCI controller (the `ide.0`–`ide.5` ports); it does not add a second AHCI controller. The OpenCore disk is first in boot order. When boot assets are configured, QEMU uses its default graphical display backend with standard VGA so the OpenCore picker and installer UI can be visible; the no-assets QMP smoke-test mode remains headless. With no boot assets configured, the original minimal headless QMP smoke-test mode remains unchanged.
 
 The OVMF variables file must be a per-VM writable copy, not the shared firmware template. Each VM must receive its own copy; do not point multiple VMs at one writable variables file.
 
 ## Per-VM configuration and launcher integration
 
-Each VM configuration persists its own four boot asset paths: OVMF code, writable OVMF variables, OpenCore raw disk, and macOS qcow2 system disk. The VM Settings dialog exposes file pickers for these paths, and QEMU validates and uses the selected VM's paths at launch. Existing configuration files remain compatible: missing boot-asset fields load as empty paths, preserving the original headless QMP diagnostic mode. A partially configured set is rejected with a specific missing-file error instead of starting with an incomplete firmware layout.
+Each VM configuration persists its own four boot asset paths: OVMF code, writable OVMF variables, OpenCore EFI disk (raw or VHDX), and macOS qcow2 system disk. The VM Settings dialog exposes file pickers for these paths, and QEMU validates and uses the selected VM's paths at launch. Existing configuration files remain compatible: missing boot-asset fields load as empty paths, preserving the original headless QMP diagnostic mode. A partially configured set is rejected with a specific missing-file error instead of starting with an incomplete firmware layout.
 
 ## Guided storage preparation
 
@@ -23,6 +23,32 @@ If qcow2 creation fails, the newly copied variables file is removed so the opera
 ## Installer media and graphical guest display (Milestone 0.9)
 
 An optional installer ISO path is persisted per VM and attached as a read-only SATA CD-ROM. Its boot index follows OpenCore and precedes the writable system disk. A configured boot-asset set uses `-display default -vga std` to expose the guest framebuffer in a separate QEMU window; the minimal no-assets process smoke test remains `-display none`. The configured guest also receives a QEMU xHCI USB controller, USB keyboard, and USB tablet so the picker and installer can be interacted with. The selected QEMU build must include a working display backend and the listed devices. This is only display and media wiring: OpenCore picker visibility, installer boot, and macOS installation still require host-side verification.
+
+## Windows-only macOS 26 Recovery media
+
+A full offline macOS installer ISO is not produced by OpenCore `macrecovery`. Its Tahoe command downloads Apple's online Recovery image (normally `BaseSystem.dmg` plus `BaseSystem.chunklist`). The Recovery environment then downloads the remaining installer components from Apple, so the guest needs working network access during installation.
+
+For a Windows-only workflow, place the OpenCore `EFI` directory and the downloaded `com.apple.recovery.boot` directory together on one GPT/FAT32 EFI disk image. The supported image formats are raw and VHDX. DarwinOS detects `.vhdx` by extension and tells QEMU to open it as VHDX; other OpenCore disk image extensions continue to use raw format. The OpenCore disk is attached read-only, while OVMF variables remain writable per VM.
+
+Expected volume layout:
+
+```text
+EFI/
+  BOOT/
+    BOOTx64.efi
+  OC/
+    OpenCore.efi
+    config.plist
+    Drivers/
+    Kexts/
+com.apple.recovery.boot/
+  BaseSystem.dmg
+  BaseSystem.chunklist
+```
+
+OpenCore must be configured for the virtual machine. Its UEFI drivers must include a compatible HFS+ driver (for example, HfsPlus.efi) so OpenCore can read the recovery DMG. The recovery entry should appear in the OpenCore picker with a `(dmg)` suffix. The exact picker behavior and macOS 26 installation still require validation on the target Windows/QEMU host.
+
+This mode uses the OpenCore EFI disk as the recovery-media container; do not select `BaseSystem.dmg` as the installer's ISO path. The optional ISO field remains for users who already have a compatible offline installer ISO. The recovery VHDX is the recommended Windows-only first-boot path.
 
 ## Guest network connectivity (Milestone 0.10)
 

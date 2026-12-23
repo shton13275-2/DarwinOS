@@ -216,12 +216,29 @@ private slots:
         QCOMPARE(args.at(nicIndex + 1), QStringLiteral("e1000-82545em,netdev=net0"));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=C:/VM/OVMF_CODE.fd")));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
-        QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
+        QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,readonly=on,file=C:/VM/OpenCore.raw")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=system,format=qcow2,file=C:/VM/macOS.qcow2")));
         QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.2,drive=opencore,bootindex=1")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=installer,media=cdrom,readonly=on,format=raw,file=C:/VM/Install macOS.iso")));
         QVERIFY(args.contains(QStringLiteral("ide-cd,bus=ide.1,drive=installer,bootindex=2")));
         QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=3")));
+    }
+
+    void qemuVhdxRecoveryDiskUsesVhdxFormat()
+    {
+        VmConfig config;
+        QemuBootAssets assets;
+        assets.ovmfCode = QStringLiteral("C:/VM/OVMF_CODE.fd");
+        assets.ovmfVars = QStringLiteral("C:/VM/OVMF_VARS.fd");
+        assets.openCoreDisk = QStringLiteral("C:/VM/OpenCore-Recovery.vhdx");
+        assets.systemDisk = QStringLiteral("C:/VM/macOS.qcow2");
+
+        const QStringList args =
+            QemuBackend::buildArguments(config, QStringLiteral("tcg"), assets);
+        QVERIFY(args.contains(QStringLiteral(
+            "if=none,id=opencore,format=vhdx,readonly=on,file=C:/VM/OpenCore-Recovery.vhdx")));
+        QVERIFY(args.contains(QStringLiteral(
+            "ide-hd,bus=ide.2,drive=opencore,bootindex=1")));
     }
 
     void qemuInstallerIsoIsOptionalAndValidatedWhenProvided()

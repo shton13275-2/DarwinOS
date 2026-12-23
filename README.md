@@ -17,7 +17,7 @@ DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS 
 - PATH 上の QEMU 実行ファイル・バージョン・QEMU ビルド内の WHPX 対応状況の診断
 - DISM による Windows WHPX オプション機能の読み取り専用状態確認（有効・無効・不明）
 - QEMU プロセスの非同期起動・QMP 接続・停止（ゲスト OS の起動とは区別）\n- 初期ゲスト CPU プロファイルとして Haswell-noTSX を指定（WHPX 実機検証は未完了）
-- OVMF / OpenCore / system qcow2 の接続と、任意の macOS インストーラー ISO の CD-ROM 接続
+- OVMF / OpenCore + Recovery EFI ディスク（raw/VHDX）/ system qcow2 の接続と、任意の macOS インストーラー ISO の CD-ROM 接続
 - ブート資産設定時のQEMU画面表示、標準VGA、USBキーボード・ポインター
 - ブート資産設定時のIntel E1000仮想NICとユーザーモードNAT（ゲスト側の通信は未検証）
 - VM ごとの OVMF variables ファイルと sparse qcow2 ディスクの準備
@@ -47,7 +47,7 @@ ctest --test-dir build -C Release --output-on-failure
 | Windows WHPX オプション機能の状態検出 | 実装済み（照会失敗時は不明） |
 | QEMU プロセス・QMP 実行基盤 | 実装済み（最小ヘッドレス構成） |
 | QEMU プロセスの起動・停止 | 実装済み |
-| UEFI / OpenCore / system disk / installer ISO の QEMU 接続 | 実装済み（引数生成・設定保存。実機未検証） |\n| ゲスト CPU プロファイル | Haswell-noTSX を初期候補として指定（実機未検証） |
+| UEFI / OpenCore + Recovery disk（raw/VHDX）/ system disk / installer ISO の QEMU 接続 | 実装済み（引数生成・設定保存。実機未検証） |\n| ゲスト CPU プロファイル | Haswell-noTSX を初期候補として指定（実機未検証） |
 | OpenCore の実起動・macOS 26 インストーラー表示 | 未検証 |
 | 仮想NIC / NAT のQEMU引数設定 | 実装済み（ゲスト側通信は未検証） |
 | macOS 26 のインストール・初回起動 | 未検証 |
