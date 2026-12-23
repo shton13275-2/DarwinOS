@@ -73,6 +73,19 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
     }
 
+    // Keep each test independent even when an earlier assertion fails.
+    void init()
+    {
+        QFile::remove(ConfigStore::filePath());
+        QFile::remove(RuntimeStateStore::filePath());
+    }
+
+    void cleanup()
+    {
+        QFile::remove(ConfigStore::filePath());
+        QFile::remove(RuntimeStateStore::filePath());
+    }
+
     void defaultConfigurationIsValid()
     {
         const VmConfig config;
