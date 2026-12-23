@@ -60,24 +60,24 @@ jobs:
 
               mkdir -p standalone/live-build/config/package-lists
               cat > standalone/live-build/config/package-lists/darwinos-host.list.chroot <<EOF
-systemd-sysv
-linux-image-amd64
-firmware-linux
-firmware-misc-nonfree
-sudo
-network-manager
-openssh-client
-qemu-system-x86
-qemu-utils
-ovmf
-qt6-base-dev
-xserver-xorg
-xinit
-openbox
-dbus-x11
-pciutils
-usbutils
-EOF
+          systemd-sysv
+          linux-image-amd64
+          firmware-linux
+          firmware-misc-nonfree
+          sudo
+          network-manager
+          openssh-client
+          qemu-system-x86
+          qemu-utils
+          ovmf
+          qt6-base-dev
+          xserver-xorg
+          xinit
+          openbox
+          dbus-x11
+          pciutils
+          usbutils
+          EOF
 
               cd standalone/live-build
               lb config \
