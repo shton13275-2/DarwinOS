@@ -239,6 +239,12 @@ private slots:
             "if=none,id=opencore,format=vhdx,readonly=on,file=C:/VM/OpenCore-Recovery.vhdx")));
         QVERIFY(args.contains(QStringLiteral(
             "ide-hd,bus=ide.2,drive=opencore,bootindex=1")));
+        QVERIFY(args.contains(QStringLiteral(
+            "ide-hd,bus=ide.3,drive=system,bootindex=2")));
+        QVERIFY(!args.contains(QStringLiteral("id=installer")));
+        QVERIFY(args.contains(QStringLiteral("-boot")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-boot")) + 1),
+                 QStringLiteral("menu=on"));
     }
 
     void qemuInstallerIsoIsOptionalAndValidatedWhenProvided()
