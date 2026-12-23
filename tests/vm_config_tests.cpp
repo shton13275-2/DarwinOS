@@ -170,6 +170,25 @@ private slots:
         QVERIFY(!args.contains(QStringLiteral("e1000-82545em,netdev=net0")));
     }
 
+    void qemuExitDiagnosticsIncludeExitStatusAndStandardError()
+    {
+        const QString normal = QemuBackend::formatProcessExitDiagnostic(
+            1, QProcess::NormalExit, QStringLiteral("Could not open OVMF_CODE.fd"));
+        QVERIFY(normal.contains(QStringLiteral("exit code 1")));
+        QVERIFY(normal.contains(QStringLiteral("normal exit")));
+        QVERIFY(normal.contains(QStringLiteral("Could not open OVMF_CODE.fd")));
+
+        const QString crash = QemuBackend::formatProcessExitDiagnostic(
+            0, QProcess::CrashExit, QStringLiteral("WHPX: failed to initialize"));
+        QVERIFY(crash.contains(QStringLiteral("crash")));
+        QVERIFY(crash.contains(QStringLiteral("WHPX: failed to initialize")));
+
+        const QString withoutDetails = QemuBackend::formatProcessExitDiagnostic(
+            2, QProcess::NormalExit, QString());
+        QVERIFY(withoutDetails.contains(QStringLiteral("exit code 2")));
+        QVERIFY(!withoutDetails.contains(QStringLiteral("QEMU stderr:")));
+    }
+
     void qemuBootAssetsAreAddedToArguments()
     {
         VmConfig config;

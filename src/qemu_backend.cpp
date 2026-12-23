@@ -58,6 +58,18 @@ static QString qemuOptionPath(QString path)
  path.replace(QLatin1Char(','),QStringLiteral(",,"));
  return path;
 }
+QString QemuBackend::formatProcessExitDiagnostic(int exitCode, QProcess::ExitStatus status,
+                                                     const QString &standardError)
+{
+ QString message = QStringLiteral("QEMU exited before QMP was ready (exit code %1, %2).")
+                       .arg(exitCode)
+                       .arg(status == QProcess::NormalExit ? QStringLiteral("normal exit")
+                                                           : QStringLiteral("crash"));
+ const QString details = standardError.trimmed();
+ if (!details.isEmpty())
+  message += QStringLiteral("\\nQEMU stderr:\\n%1").arg(details.left(2000));
+ return message;
+}
 QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a){return buildArguments(c,a,QemuBootAssets{});}
 QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const QemuBootAssets &assets)
 {
@@ -109,6 +121,6 @@ void QemuBackend::stopAsync(const QString &id,Completion done){auto s=m_sessions
 void QemuBackend::readQmp(const QString &id,Session *s){s->buffer+=s->process->readAllStandardOutput();for(;;){auto n=s->buffer.indexOf('\n');if(n<0)break;auto line=s->buffer.left(n).trimmed();s->buffer.remove(0,n+1);if(!line.isEmpty())message(id,s,line);}}
 void QemuBackend::message(const QString &id,Session *s,const QByteArray &line){QJsonParseError p;auto d=QJsonDocument::fromJson(line,&p);if(p.error!=QJsonParseError::NoError||!d.isObject())return;auto o=d.object();if(o.contains("QMP")){if(!s->greeted){s->greeted=true;send(s,R"({"execute":"qmp_capabilities","id":1})");}return;}int n=o.value("id").toInt(-1);if(n==1){if(o.contains("error")){finishStart(id,s,{false,QStringLiteral("QMP capability negotiation failed.")});s->process->kill();}else send(s,R"({"execute":"query-status","id":2})");}else if(n==2){auto st=o.value("return").toObject().value("status").toString();if(st=="running"){s->timer->stop();s->state=VmRuntimeState::Running;finishStart(id,s,{true,QStringLiteral("QEMU process is running; guest OS boot has not been verified.")});}else{finishStart(id,s,{false,QStringLiteral("QEMU did not report running status.")});s->process->kill();}}}
 void QemuBackend::finishStart(const QString &id,Session *s,const BackendResult &r){if(s->startDone)return;s->startDone=true;if(!r.success)s->state=VmRuntimeState::Error;auto cb=std::move(s->start);if(cb)cb(r);Q_UNUSED(id);}
-void QemuBackend::processFinished(const QString &id,Session *s,int code,QProcess::ExitStatus ex){s->timer->stop();if(!s->startDone)finishStart(id,s,{false,QStringLiteral("QEMU exited before QMP was ready: %1").arg(s->diagnostic.left(1000))});if(s->stopping){auto cb=std::move(s->stop);if(cb)cb({true,code==0&&ex==QProcess::NormalExit?QStringLiteral("QEMU stopped cleanly."):QStringLiteral("QEMU exited after stop request.")});m_final.insert(id,VmRuntimeState::Stopped);}else m_final.insert(id,VmRuntimeState::Stopped);remove(id,s);}
+void QemuBackend::processFinished(const QString &id,Session *s,int code,QProcess::ExitStatus ex){s->diagnostic+=QString::fromLocal8Bit(s->process->readAllStandardError());if(s->diagnostic.size()>4096)s->diagnostic=s->diagnostic.right(4096);s->timer->stop();if(!s->startDone)finishStart(id,s,{false,formatProcessExitDiagnostic(code,ex,s->diagnostic)});if(s->stopping){auto cb=std::move(s->stop);if(cb)cb({true,code==0&&ex==QProcess::NormalExit?QStringLiteral("QEMU stopped cleanly."):QStringLiteral("QEMU exited after stop request.")});m_final.insert(id,VmRuntimeState::Stopped);}else m_final.insert(id,VmRuntimeState::Stopped);remove(id,s);}
 void QemuBackend::remove(const QString &id,Session *s){if(m_sessions.value(id)!=s)return;m_sessions.remove(id);s->timer->stop();s->timer->deleteLater();s->process->deleteLater();delete s;}
 void QemuBackend::send(Session *s,const QByteArray &v){if(s->process->state()!=QProcess::NotRunning){s->process->write(v+'\n');}}
