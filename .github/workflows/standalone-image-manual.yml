@@ -127,7 +127,8 @@ jobs:
             --ovmf-vars "$ovmf_vars" \
             --report dist/qemu-uefi-smoke-report.json \
             --serial-log dist/qemu-uefi-serial.log \
-            --timeout 120
+            --screenshot dist/qemu-uefi-screen.ppm \
+            --timeout 180
 
       - name: Upload standalone host prototype and diagnostics
         if: always()
