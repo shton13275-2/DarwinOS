@@ -173,12 +173,19 @@ bool RuntimeStateStore::saveAll(const QList<VmRuntimeRecord> &records, QString *
                 QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
     root.insert(QStringLiteral("vms"), array);
 
+    const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Indented);
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
         if (error) *error = file.errorString();
         return false;
     }
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    if (file.write(payload) != payload.size()) {
+        if (error) *error = file.errorString().isEmpty()
+            ? QStringLiteral("Could not write the complete VM runtime state.")
+            : file.errorString();
+        file.cancelWriting();
+        return false;
+    }
     if (!file.commit()) {
         if (error) *error = file.errorString();
         return false;
