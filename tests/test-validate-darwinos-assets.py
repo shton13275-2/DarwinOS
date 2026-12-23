@@ -76,12 +76,12 @@ class AssetValidatorTests(unittest.TestCase):
         config = {
             "ACPI": {"Add": []},
             "Kernel": {"Add": [
-                {"BundlePath": "Lilu.kext", "Enabled": True},
-                {"BundlePath": "VirtualSMC.kext", "Enabled": True},
+                {"BundlePath": "Kexts\\\\Lilu.kext", "Enabled": True},
+                {"BundlePath": "Kexts\\\\VirtualSMC.kext", "Enabled": True},
             ]},
             "UEFI": {"Drivers": [
-                {"Path": "OpenRuntime.efi", "Enabled": True},
-                {"Path": "OpenHfsPlus.efi", "Enabled": True},
+                {"Path": "Drivers\\\\OpenRuntime.efi", "Enabled": True},
+                {"Path": "Drivers\\\\OpenHfsPlus.efi", "Enabled": True},
             ]},
             "PlatformInfo": {"Generic": {"SystemProductName": "iMac19,1"}},
         }
