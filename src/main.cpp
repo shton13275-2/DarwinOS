@@ -292,6 +292,15 @@ int main(int argc, char *argv[])
             updateSelection();
     });
 
+    QObject::connect(&lifecycle, &VmLifecycleController::persistenceFailed, &window,
+                     [&](const QString &vmId, const QString &error) {
+        const int index = selectedIndex();
+        if (index >= 0 && configs.at(index).id == vmId) {
+            status->setText(status->text() +
+                QStringLiteral("\n\nWarning: runtime state could not be saved: ") + error);
+        }
+    });
+
     QObject::connect(startButton, &QPushButton::clicked, &window, [&] {
         const int index = selectedIndex();
         if (index < 0)
