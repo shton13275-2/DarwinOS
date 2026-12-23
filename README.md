@@ -17,6 +17,7 @@ DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS 
 - QEMU プロセスの非同期起動・QMP 接続・停止（ゲスト OS の起動とは区別）
 - OVMF / OpenCore / system qcow2 の接続と、任意の macOS インストーラー ISO の CD-ROM 接続
 - ブート資産設定時のQEMU画面表示、標準VGA、USBキーボード・ポインター
+- ブート資産設定時のIntel E1000仮想NICとユーザーモードNAT（ゲスト側の通信は未検証）
 - VM ごとの OVMF variables ファイルと sparse qcow2 ディスクの準備
 - Qt Test / CTest による自動テスト
 - GitHub Actions による Windows ビルド・テスト
@@ -46,6 +47,7 @@ ctest --test-dir build -C Release --output-on-failure
 | QEMU プロセスの起動・停止 | 実装済み |
 | UEFI / OpenCore / system disk / installer ISO の QEMU 接続 | 実装済み（引数生成・設定保存。実機未検証） |
 | OpenCore の実起動・macOS インストーラー表示 | 未検証 |
+| 仮想NIC / NAT のQEMU引数設定 | 実装済み（ゲスト側通信は未検証） |
 | macOS のインストール・初回起動 | 未検証 |
 
 詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/qemu-runtime.md を参照してください。
