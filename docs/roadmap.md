@@ -8,8 +8,11 @@
 - [ ] Refine layout and accessibility.
 
 ## Milestone 0.2 — Configuration model
-- [ ] Define a versioned VM configuration format.
-- [ ] Validate configuration and show clear errors.
+- [x] Define a versioned JSON VM configuration format (schema version 1).
+- [x] Validate configuration and show clear errors.
+- [x] Save and load one VM configuration.
+- [x] Add a settings dialog for VM name, CPU, memory, and disk size.
+- [ ] Add automated tests for configuration validation and persistence.
 - [ ] Keep hypervisor integration behind an interface.
 
 ## Milestone 0.3 — VM management
