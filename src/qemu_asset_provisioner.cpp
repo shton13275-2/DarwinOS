@@ -103,25 +103,26 @@ void QemuAssetProvisioner::createSystemDiskAsync(const QString &qemuImgExecutabl
         *completed = true;
         if (!success) {
             QFile::remove(temporaryPath);
+            process->deleteLater();
             if (completion)
                 completion(false, message);
-            process->deleteLater();
             return;
         }
 
         // Publish only a fully-created disk, and never replace a file created
         // by another operation after our initial existence check.
-        if (QFileInfo::exists(temporaryPath)
+        const bool published = QFileInfo::exists(temporaryPath)
             && !QFileInfo::exists(destinationPath)
-            && QFile::rename(temporaryPath, destinationPath)) {
-            if (completion)
-                completion(true, QStringLiteral("Sparse qcow2 system disk created."));
-        } else {
+            && QFile::rename(temporaryPath, destinationPath);
+        if (!published)
             QFile::remove(temporaryPath);
-            if (completion)
-                completion(false, QStringLiteral("Could not publish qcow2 disk without overwriting an existing file."));
-        }
         process->deleteLater();
+        if (completion) {
+            completion(published,
+                       published
+                           ? QStringLiteral("Sparse qcow2 system disk created.")
+                           : QStringLiteral("Could not publish qcow2 disk without overwriting an existing file."));
+        }
     };
 
     connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
