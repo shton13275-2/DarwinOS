@@ -36,7 +36,7 @@ jobs:
       - name: Install UEFI smoke-test tooling
         run: |
           sudo apt-get update
-          sudo apt-get install --yes qemu-system-x86 ovmf
+          sudo apt-get install --yes qemu-system-x86 ovmf xorriso
 
       - name: Build Debian 13 live image in native Debian environment
         run: |
