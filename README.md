@@ -23,6 +23,7 @@ DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS 
 - VM ごとの OVMF variables ファイルと sparse qcow2 ディスクの準備
 - Qt Test / CTest による自動テスト
 - GitHub Actions による Windows ビルド・テスト
+- GitHub Actions による Linux 上の QEMU / QMP ヘッドレス動作テスト（ゲスト OS は起動せず、JSON 診断レポートを Artifact 保存）
 
 ## ビルド
 
