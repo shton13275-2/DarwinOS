@@ -3,6 +3,7 @@
 #include "qemu_backend.h"
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
+#include "qemu_asset_provisioner.h"
 
 #include <QApplication>
 #include <QDialog>
@@ -10,6 +11,10 @@
 #include <QFormLayout>
 #include <QFont>
 #include <QFileDialog>
+#include <QDir>
+#include <QFileInfo>
+#include <QPointer>
+#include <QStandardPaths>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -95,6 +100,76 @@ public:
         addFilePicker(QStringLiteral("macOS system disk (qcow2)"), config.systemDiskPath,
                       QStringLiteral("QCOW2 images (*.qcow2);;All files (*)"),
                       &systemDiskEdit);
+
+        auto *prepareButton = new QPushButton(QStringLiteral("Prepare storage"), this);
+        auto *prepareHint = new QLabel(
+            QStringLiteral("Creates a private OVMF variables file and a sparse qcow2 disk for this VM."),
+            this);
+        prepareHint->setWordWrap(true);
+        layout->addWidget(prepareHint);
+        layout->addWidget(prepareButton);
+        connect(prepareButton, &QPushButton::clicked, this, [this, prepareButton] {
+            const QString templatePath = QFileDialog::getOpenFileName(
+                this, QStringLiteral("Select OVMF_VARS template"),
+                ovmfVarsEdit->text(),
+                QStringLiteral("Firmware variables (*.fd *.bin);;All files (*)"));
+            if (templatePath.isEmpty())
+                return;
+
+            QString qemuImg = QStandardPaths::findExecutable(QStringLiteral("qemu-img"));
+            if (qemuImg.isEmpty()) {
+                qemuImg = QFileDialog::getOpenFileName(
+                    this, QStringLiteral("Select qemu-img executable"),
+                    QString(),
+#ifdef Q_OS_WIN
+                    QStringLiteral("qemu-img.exe (qemu-img.exe);;All files (*)")
+#else
+                    QStringLiteral("qemu-img (qemu-img);;All files (*)")
+#endif
+                );
+            }
+            if (qemuImg.isEmpty())
+                return;
+
+            const QString vmDirectory = QDir(
+                QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
+                .filePath(QStringLiteral("vms/%1").arg(originalId));
+            const QString varsPath = QDir(vmDirectory).filePath(QStringLiteral("OVMF_VARS.fd"));
+            const QString diskPath = QDir(vmDirectory).filePath(QStringLiteral("system.qcow2"));
+
+            QString error;
+            if (!QemuAssetProvisioner::copyFirmwareVariablesTemplate(
+                    templatePath, varsPath, &error)) {
+                QMessageBox::warning(this, QStringLiteral("Storage preparation failed"), error);
+                return;
+            }
+            ovmfVarsEdit->setText(varsPath);
+
+            prepareButton->setEnabled(false);
+            prepareButton->setText(QStringLiteral("Creating virtual disk..."));
+            auto *provisioner = new QemuAssetProvisioner(this);
+            const QPointer<VmSettingsDialog> guardedThis(this);
+            provisioner->createSystemDiskAsync(
+                qemuImg, diskPath, diskSpin->value(),
+                [guardedThis, provisioner, prepareButton, diskPath](bool success,
+                                                                     const QString &message) {
+                    provisioner->deleteLater();
+                    if (!guardedThis)
+                        return;
+                    prepareButton->setEnabled(true);
+                    prepareButton->setText(QStringLiteral("Prepare storage"));
+                    if (!success) {
+                        QMessageBox::warning(guardedThis,
+                                             QStringLiteral("Storage preparation failed"),
+                                             message);
+                        return;
+                    }
+                    guardedThis->systemDiskEdit->setText(diskPath);
+                    QMessageBox::information(guardedThis,
+                                             QStringLiteral("Storage prepared"),
+                                             message);
+                });
+        });
 
         layout->addLayout(form);
 
