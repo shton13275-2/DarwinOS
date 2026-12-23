@@ -105,6 +105,7 @@ private slots:
     {
         HostCapabilities capabilities;
         capabilities.operatingSystem = QStringLiteral("Windows 11");
+        capabilities.isWindows = true;
         capabilities.architecture = QStringLiteral("x86_64");
         capabilities.cpuModel = QStringLiteral("Intel(R) Core(TM) i5");
         capabilities.cpuFeatureProbeAvailable = true;
@@ -131,6 +132,7 @@ private slots:
     {
         HostCapabilities capabilities;
         capabilities.operatingSystem = QStringLiteral("Windows on ARM");
+        capabilities.isWindows = true;
         capabilities.architecture = QStringLiteral("arm64");
         capabilities.cpuModel = QStringLiteral("unavailable");
         capabilities.cpuFeatureProbeAvailable = false;
