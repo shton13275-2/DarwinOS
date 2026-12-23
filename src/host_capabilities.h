@@ -16,6 +16,11 @@ struct HostCapabilities
 {
     QString operatingSystem;
     QString architecture;
+    QString cpuModel;
+    bool cpuFeatureProbeAvailable = false;
+    bool cpuSse42 = false;
+    bool cpuAvx = false;
+    bool cpuAvx2 = false;
     bool isWindows = false;
     bool virtualizationAvailableToWindows = false;
     WHPXFeatureState whpxFeatureState = WHPXFeatureState::Unknown;
