@@ -169,6 +169,11 @@ private slots:
         assets.installerIso = directory.filePath(QStringLiteral("missing-installer.iso"));
         QVERIFY(!assets.isValid(&reason));
         QVERIFY(reason.contains(QStringLiteral("Installer ISO")));
+
+        QemuBootAssets incomplete;
+        incomplete.installerIso = makeFile(QStringLiteral("standalone-installer.iso"));
+        QVERIFY(!incomplete.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("requires OVMF")));
     }
 
     void qemuBootAssetsRejectMissingFiles()
