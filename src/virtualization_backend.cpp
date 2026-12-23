@@ -24,16 +24,20 @@ VmRuntimeState UnavailableBackend::state(const QString &vmId) const
     return VmRuntimeState::Unsupported;
 }
 
-BackendResult UnavailableBackend::start(const VmConfig &config)
+void UnavailableBackend::startAsync(const VmConfig &config, Completion completion)
 {
     Q_UNUSED(config);
-    return {false, QStringLiteral(
-        "Cannot start this VM: no supported virtualization backend is available.")};
+    if (completion) {
+        completion({false, QStringLiteral(
+            "Cannot start this VM: no supported virtualization backend is available.")});
+    }
 }
 
-BackendResult UnavailableBackend::stop(const QString &vmId)
+void UnavailableBackend::stopAsync(const QString &vmId, Completion completion)
 {
     Q_UNUSED(vmId);
-    return {false, QStringLiteral(
-        "Cannot stop this VM: no supported virtualization backend is available.")};
+    if (completion) {
+        completion({false, QStringLiteral(
+            "Cannot stop this VM: no supported virtualization backend is available.")});
+    }
 }
