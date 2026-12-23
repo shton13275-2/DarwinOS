@@ -6,8 +6,7 @@ struct HostCapabilities
     QString operatingSystem;
     QString architecture;
     bool isWindows = false;
-    bool firmwareVirtualizationEnabled = false;
-    bool hypervisorPresent = false;
+    bool virtualizationAvailableToWindows = false;
 
     static HostCapabilities detect();
     QString summary() const;
