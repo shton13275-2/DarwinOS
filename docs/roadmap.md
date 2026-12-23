@@ -49,7 +49,8 @@
 - [x] Add OVMF / OpenCore / system disk boot asset configuration and QEMU argument generation.
 - [x] Add optional read-only macOS installer ISO CD-ROM attachment and persist its path.
 - [x] Add guided per-VM preparation of writable OVMF variables and a sparse qcow2 system disk.
-- [ ] Determine a modern macOS-compatible SMC strategy; compare upstream QEMU `isa-applesmc` behavior with OpenCore-side VirtualSMC and verify against the selected guest release.
+- [x] Choose the baseline SMC architecture: rely on VirtualSMC in the supplied OpenCore environment and do not add QEMU `isa-applesmc` by default.
+- [ ] Verify the supplied VirtualSMC/Lilu configuration and SMC behavior against the selected macOS release on a Windows host.
 - [ ] Record the target Intel CPU generation and QEMU version, then validate a stable guest CPU model/feature profile for WHPX and TCG.
 - [ ] Verify OpenCore actually boots on the target host and reaches its picker.
 - [ ] Verify the installer ISO boots and displays the macOS installer.
