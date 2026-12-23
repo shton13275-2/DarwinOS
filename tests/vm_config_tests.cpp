@@ -131,6 +131,9 @@ private slots:
         QCOMPARE(args.at(args.indexOf(QStringLiteral("-display")) + 1), QStringLiteral("default"));
         QVERIFY(args.contains(QStringLiteral("-vga")));
         QCOMPARE(args.at(args.indexOf(QStringLiteral("-vga")) + 1), QStringLiteral("std"));
+        QVERIFY(args.contains(QStringLiteral("qemu-xhci,id=usb")));
+        QVERIFY(args.contains(QStringLiteral("usb-kbd,bus=usb.0")));
+        QVERIFY(args.contains(QStringLiteral("usb-tablet,bus=usb.0")));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=C:/VM/OVMF_CODE.fd")));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
