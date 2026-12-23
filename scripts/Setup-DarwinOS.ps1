@@ -80,8 +80,8 @@ $ocvalidate = Get-Command "ocvalidate.exe" -ErrorAction SilentlyContinue
 if (-not $ocvalidate) { $ocvalidate = Get-Command "ocvalidate" -ErrorAction SilentlyContinue }
 if (-not [string]::IsNullOrWhiteSpace($EfiSource)) {
     $efiRoot = Resolve-Path -LiteralPath $EfiSource -ErrorAction SilentlyContinue
-    if (-not $efiRoot -or -not (Test-Path -LiteralPath (Join-Path $efiRoot.Path "OC\config.plist") -PathType Leaf)) {
-        Write-Check "FAIL" "EFI source must contain OC\config.plist: $EfiSource"
+    if (-not $efiRoot -or -not (Test-Path -LiteralPath (Join-Path $efiRoot.Path "EFI\OC\config.plist") -PathType Leaf)) {
+        Write-Check "FAIL" "EFI source must contain EFI\OC\config.plist: $EfiSource"
     } else {
         $configPath = Join-Path $efiRoot.Path "OC\config.plist"
         try {
