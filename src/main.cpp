@@ -172,9 +172,9 @@ int main(int argc, char *argv[])
         deleteButton->setEnabled(hasSelection);
         startButton->setEnabled(hasSelection);
         if (hasSelection)
-            status->setText(QStringLiteral("Configuration saved\\n") +
+            status->setText(QStringLiteral("Configuration saved\n") +
                             configSummary(configs.at(index)) +
-                            QStringLiteral("\\nBackend: ") + backend.displayName());
+                            QStringLiteral("\nBackend: ") + backend.displayName());
         else
             status->setText(QStringLiteral("No virtual machines configured."));
     };
