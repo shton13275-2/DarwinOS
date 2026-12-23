@@ -117,7 +117,7 @@ def validate_config_diagnostics(config, report):
             if isinstance(path, str) and path.strip():
                 enabled_driver_paths.append(path)
     enabled_driver_names = {
-        Path(path.replace("\\\\", "/")).name.casefold()
+        Path(path.replace(chr(92), "/")).name.casefold()
         for path in enabled_driver_paths
     }
 
@@ -136,7 +136,7 @@ def validate_config_diagnostics(config, report):
                   "An HFS+ UEFI driver is listed as enabled")
 
     enabled_kext_names = {
-        Path(item.get("BundlePath", "").replace("\\\\", "/")).name.casefold()
+        Path(item.get("BundlePath", "").replace(chr(92), "/")).name.casefold()
         for item in kernel_add
         if isinstance(item, dict)
         and item.get("Enabled") is True
