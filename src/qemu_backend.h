@@ -1,11 +1,22 @@
 #pragma once
 #include "virtualization_backend.h"
 #include <QHash>
+#include <QFileInfo>
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
 #include <QStringList>
 class QTimer;
+
+struct QemuBootAssets
+{
+ QString ovmfCode;
+ QString ovmfVars;
+ QString openCoreDisk;
+ QString systemDisk;
+ bool isConfigured() const;
+ bool isValid(QString *reason=nullptr) const;
+};
 class QemuBackend final : public QObject, public VirtualizationBackend {
  Q_OBJECT
 public:
@@ -18,6 +29,7 @@ public:
  void startAsync(const VmConfig &, Completion) override;
  void stopAsync(const QString &, Completion) override;
  void setAccelerator(const QString &);
+ void setBootAssets(const QemuBootAssets &);
  static QStringList buildArguments(const VmConfig &, const QString &);
 private:
  struct Session { QProcess *process=nullptr; QTimer *timer=nullptr; QByteArray buffer; Completion start,stop; VmRuntimeState state=VmRuntimeState::Starting; bool greeted=false,stopping=false,startDone=false; QString diagnostic; };
@@ -28,6 +40,7 @@ private:
  void remove(const QString &,Session *);
  void send(Session *,const QByteArray &);
  QString m_executable,m_accelerator=QStringLiteral("tcg");
+ QemuBootAssets m_bootAssets;
  QHash<QString,Session*> m_sessions;
  QHash<QString,VmRuntimeState> m_final;
 };
