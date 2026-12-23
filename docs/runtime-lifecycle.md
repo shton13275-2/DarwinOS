@@ -34,13 +34,16 @@ Stopped -> Starting -> Running -> Stopping -> Stopped
 
 Persist only diagnostic metadata: VM ID, last observed state, last transition time, and recent log entries. On application startup, any previously `Starting`, `Running`, or `Stopping` VM becomes `Unknown` until the backend verifies the actual host process. Never auto-start a VM during recovery.
 
+If writing a runtime snapshot fails, the controller emits a persistence-failure notification and the launcher displays a warning. The in-memory lifecycle state remains available, but it must not be mistaken for durable state.
+
 ## Implementation order
 
-- [ ] Add runtime snapshot model and versioned persistence.
-- [ ] Add lifecycle coordinator with per-VM operation locking.
-- [ ] Add asynchronous backend completion and operation IDs.
-- [ ] Add bounded timestamped logs to the UI.
-- [x] Add fake-backend tests for success, failure, duplicate requests, stale completions, and restart recovery.
+- [x] Add runtime snapshot model and versioned persistence.
+- [x] Add lifecycle coordinator with per-VM operation locking.
+- [x] Add asynchronous backend completion and operation IDs.
+- [x] Add bounded timestamped logs to the UI.
+- [x] Add fake-backend tests for success, failure, duplicate requests, stale completions, restart recovery, and persistence failures.
+- [x] Surface runtime snapshot write failures in the launcher.
 - [ ] Connect a real backend only after a supported host and its required executable/API are confirmed.
 
 ## Out of scope
