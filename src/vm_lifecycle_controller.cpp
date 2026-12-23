@@ -50,18 +50,23 @@ bool VmLifecycleController::start(const VmConfig &config, QString *error)
         return false;
     }
 
-    const VmRuntimeState current = stateFor(config.id);
-    if (current == VmRuntimeState::Starting || current == VmRuntimeState::Running ||
-        current == VmRuntimeState::Stopping || m_pending.contains(config.id)) {
-        if (error) *error = QStringLiteral("This VM already has an active operation or is running.");
-        return false;
-    }
     const VmRuntimeState backendState = m_backend->state(config.id);
     if (backendState != VmRuntimeState::Stopped) {
         if (error) *error = QStringLiteral(
             "The backend must confirm that this VM is stopped before it can be started.");
         return false;
     }
+    const VmRuntimeState current = stateFor(config.id);
+    if (current == VmRuntimeState::Starting || current == VmRuntimeState::Stopping ||
+        m_pending.contains(config.id)) {
+        if (error) *error = QStringLiteral("This VM already has an active operation.");
+        return false;
+    }
+    // Reconcile a stale UI/runtime snapshot after the backend confirms that
+    // the old QEMU process has exited unexpectedly.
+    if (current == VmRuntimeState::Running || current == VmRuntimeState::Error)
+        setRecordState(config.id, VmRuntimeState::Stopped,
+                       QStringLiteral("Backend confirmed that no VM process is running."));
     return beginOperation(config, false, error);
 }
 

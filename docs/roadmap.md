@@ -45,7 +45,7 @@
 - [x] Detect QEMU executable, version, and whether the QEMU build advertises WHPX support.
 - [x] Detect Windows Hypervisor Platform optional-feature state with enabled/disabled/unknown results (read-only DISM query).
 - [ ] Confirm actual host CPU, Windows edition, RAM, and free storage.
-- [ ] Implement QEMU process and QMP lifecycle integration.
+- [x] Implement QEMU process and QMP lifecycle integration (process-level only; guest boot is not yet supported).
 - [ ] Verify macOS boot compatibility on the target host and selected QEMU machine configuration.
 
 ## Longer-term research
