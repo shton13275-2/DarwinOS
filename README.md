@@ -70,3 +70,6 @@ Pre-boot asset validation is available through `scripts/validate-darwinos-assets
 
 
 OpenCore schema validation is available by passing the matching release's `ocvalidate` executable with `--ocvalidate` to `scripts/validate-darwinos-assets.py`. CI also smoke-tests the official OpenCore 1.0.8 validator against its bundled sample configuration; this does not substitute for validating a user's private EFI.
+
+
+A standalone OpenCore configuration can be checked without a mounted EFI volume using `scripts/validate-darwinos-assets.py --config-plist <path> --require-config --ocvalidate <matching-ocvalidate-path>`. CI exercises this command against the official OpenCore 1.0.8 Sample.plist and uploads a JSON report.
