@@ -29,6 +29,11 @@ bool QemuBootAssets::isValid(QString *reason) const
   if(item.path->trimmed().isEmpty() || !info.exists() || !info.isFile())
    return fail(QStringLiteral("%1 file was not found: %2").arg(QString::fromLatin1(item.label),*item.path));
  }
+ if(!installerIso.trimmed().isEmpty()){
+  const QFileInfo isoInfo(installerIso);
+  if(!isoInfo.exists() || !isoInfo.isFile())
+   return fail(QStringLiteral("Installer ISO file was not found: %1").arg(installerIso));
+ }
  if(reason)reason->clear();
  return true;
 }
@@ -53,7 +58,13 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
   args << "-drive" << QStringLiteral("if=none,id=opencore,format=raw,file=%1").arg(qemuOptionPath(assets.openCoreDisk));
   args << "-device" << "ide-hd,bus=sata.2,drive=opencore,bootindex=1";
   args << "-drive" << QStringLiteral("if=none,id=system,format=qcow2,file=%1").arg(qemuOptionPath(assets.systemDisk));
-  args << "-device" << "ide-hd,bus=sata.3,drive=system,bootindex=2";
+  if(!assets.installerIso.trimmed().isEmpty()){
+   args << "-drive" << QStringLiteral("if=none,id=installer,media=cdrom,readonly=on,format=raw,file=%1").arg(qemuOptionPath(assets.installerIso));
+   args << "-device" << "ide-cd,bus=sata.1,drive=installer,bootindex=2";
+  }
+  args << "-device" << (assets.installerIso.trimmed().isEmpty()
+      ? QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")
+      : QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=3"));
   args << "-boot" << "menu=on";
  }
  args << "-qmp" << "stdio";
@@ -65,6 +76,7 @@ void QemuBackend::startAsync(const VmConfig &c,Completion done){
  assets.ovmfVars = c.ovmfVarsPath;
  assets.openCoreDisk = c.openCoreDiskPath;
  assets.systemDisk = c.systemDiskPath;
+ assets.installerIso = c.installerIsoPath;
  QString e;if(!c.isValid(&e)||!isAvailable(&e)||!assets.isValid(&e)){if(done)done({false,e});return;}
  if(m_sessions.contains(c.id)){if(done)done({false,QStringLiteral("A QEMU process already exists for this VM.")});return;}
  auto s=new Session;s->start=std::move(done);s->process=new QProcess(this);s->timer=new QTimer(this);s->timer->setSingleShot(true);m_sessions.insert(c.id,s);m_final.remove(c.id);
