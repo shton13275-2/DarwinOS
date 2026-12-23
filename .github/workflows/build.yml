@@ -1,8 +1,9 @@
-name: Windows Build
+name: Windows Build and Release
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
+    tags: ['v*']
   pull_request:
     branches: [main, feature/macos-installer-media-09]
   workflow_dispatch:
@@ -10,7 +11,7 @@ on:
 permissions:
   contents: read
 
-# Keep only the newest build for this branch; stale runs waste CI time.
+# Keep only the newest build for this branch/tag; stale runs waste CI time.
 concurrency:
   group: darwinos-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -35,7 +36,7 @@ jobs:
         run: cmake -S . -B build -A x64
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build --config Release --parallel
 
       - name: Test
         shell: pwsh
@@ -56,8 +57,92 @@ jobs:
             }
 
             Write-Host "---- Direct test executable (default QtTest logger) ----"
-            & ".\build\Release\VmConfigTests.exe" -v2 2>&1 | ForEach-Object { Write-Host $_ }
+            & ".\\build\\Release\\VmConfigTests.exe" -v2 2>&1 | ForEach-Object { Write-Host $_ }
             $testExitCode = $LASTEXITCODE
             Write-Host "Direct test exit code: $testExitCode"
             exit $ctestExitCode
           }
+
+      - name: Assemble portable Windows package
+        shell: pwsh
+        run: |
+          $exe = "build/Release/DarwinOSLite.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Expected application executable was not produced: $exe"
+          }
+
+          $packageDir = "dist/DarwinOS-Windows-x64"
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          Copy-Item $exe $packageDir
+
+          $windeployqt = Get-Command windeployqt.exe -ErrorAction Stop
+          & $windeployqt.Source --release --compiler-runtime --dir $packageDir $exe
+          if ($LASTEXITCODE -ne 0) {
+            throw "windeployqt failed with exit code $LASTEXITCODE"
+          }
+
+          @"
+          DarwinOS Windows x64
+          ====================
+
+          Run DarwinOSLite.exe to start the launcher.
+
+          Requirements and notes:
+          - This package contains the Qt runtime deployment for DarwinOS.
+          - QEMU for Windows must be installed separately and configured in DarwinOS.
+          - OVMF, OpenCore, and macOS installer/system disk images are not included.
+          - A successful CI build verifies compilation and unit tests; it does not
+            verify that a macOS guest boots on a physical PC.
+          "@ | Set-Content -Encoding utf8 "$packageDir/README.txt"
+
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "$packageDir/*" -DestinationPath "dist/DarwinOS-Windows-x64.zip" -Force
+
+          if (-not (Test-Path "dist/DarwinOS-Windows-x64.zip")) {
+            throw "Portable package ZIP was not created."
+          }
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-Windows-x64-exe
+          path: build/Release/DarwinOSLite.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload portable Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-Windows-x64
+          path: dist/DarwinOS-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download portable package
+        uses: actions/download-artifact@v4
+        with:
+          name: DarwinOS-Windows-x64
+          path: dist
+
+      - name: Download Windows executable
+        uses: actions/download-artifact@v4
+        with:
+          name: DarwinOS-Windows-x64-exe
+          path: dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DarwinOS ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/DarwinOS-Windows-x64.zip
+            dist/DarwinOSLite.exe
+          fail_on_unmatched_files: true
