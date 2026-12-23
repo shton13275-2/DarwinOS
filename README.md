@@ -61,7 +61,7 @@ ctest --test-dir build -C Release --output-on-failure
 | 仮想NIC / NAT のQEMU引数設定 | 実装済み（ゲスト側通信は未検証） |
 | macOS 26 のインストール・初回起動 | 未検証 |
 
-詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/qemu-runtime.md を参照してください。Windows のホスト診断・EFI 検証・ストレージ準備は [docs/setup-automation.md](docs/setup-automation.md) と `scripts/Setup-DarwinOS.ps1` を参照してください。
+詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/standalone-architecture.md、docs/qemu-runtime.md を参照してください。Windows のホスト診断・EFI 検証・ストレージ準備は [docs/setup-automation.md](docs/setup-automation.md) と `scripts/Setup-DarwinOS.ps1` を参照してください。
 
 ## 制約
 
