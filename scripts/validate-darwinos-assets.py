@@ -22,6 +22,102 @@ def safe_relative(value):
     return path
 
 
+def validate_config_diagnostics(config, report):
+    """Add privacy-safe structural diagnostics; warnings never rewrite the user's config."""
+    sections = {
+        "ACPI": ("Add", "Delete", "Patch"),
+        "Booter": ("MmioWhitelist", "Quirks"),
+        "DeviceProperties": ("Add", "Delete"),
+        "Kernel": ("Add", "Block", "Emulate", "Patch", "Quirks"),
+        "Misc": ("Boot", "Debug", "Entries", "Security", "Tools"),
+        "NVRAM": ("Add", "Delete", "LegacySchema"),
+        "PlatformInfo": ("Generic", "UpdateSMBIOS"),
+        "UEFI": ("Drivers", "Entries", "Protocols", "Quirks"),
+    }
+    malformed = []
+    for section, children in sections.items():
+        value = config.get(section)
+        if value is None:
+            malformed.append(section + " (missing)")
+        elif not isinstance(value, dict):
+            malformed.append(section + " (must be a dictionary)")
+            continue
+        for child in children:
+            if child in value and not isinstance(value[child], (dict, list)):
+                malformed.append(section + " -> " + child + " (invalid type)")
+    if malformed:
+        add_check(report, "opencore-config-structure", "warning",
+                  "Review section structure: " + ", ".join(malformed))
+    else:
+        add_check(report, "opencore-config-structure", "passed",
+                  "Top-level OpenCore sections and present collection types look structurally valid")
+
+    acpi = config.get("ACPI", {})
+    acpi_add = acpi.get("Add", []) if isinstance(acpi, dict) else []
+    kernel = config.get("Kernel", {})
+    kernel_add = kernel.get("Add", []) if isinstance(kernel, dict) else []
+    uefi = config.get("UEFI", {})
+    drivers = uefi.get("Drivers", []) if isinstance(uefi, dict) else []
+
+    def entries(value, label):
+        if not isinstance(value, list):
+            add_check(report, label, "warning", "Expected an array; detailed entry checks skipped")
+            return []
+        return value
+
+    acpi_add = entries(acpi_add, "opencore-acpi-add")
+    kernel_add = entries(kernel_add, "opencore-kernel-add")
+    drivers = entries(drivers, "opencore-uefi-drivers")
+
+    def duplicate_paths(items, field, label):
+        seen = set()
+        duplicates = set()
+        for item in items:
+            value = item.get(field) if isinstance(item, dict) else (item if field == "Path" else None)
+            if isinstance(value, str) and value:
+                if value.casefold() in seen:
+                    duplicates.add(value)
+                seen.add(value.casefold())
+        if duplicates:
+            add_check(report, label, "warning",
+                      "Duplicate configured paths: " + ", ".join(sorted(duplicates)))
+        else:
+            add_check(report, label, "passed", "No duplicate configured paths found")
+
+    duplicate_paths(acpi_add, "Path", "opencore-acpi-duplicates")
+    duplicate_paths(kernel_add, "BundlePath", "opencore-kext-duplicates")
+    duplicate_paths(drivers, "Path", "opencore-driver-duplicates")
+
+    enabled_acpi = sum(1 for item in acpi_add if isinstance(item, dict) and item.get("Enabled") is True)
+    enabled_kexts = sum(1 for item in kernel_add if isinstance(item, dict) and item.get("Enabled") is True)
+    enabled_drivers = sum(
+        1 for item in drivers
+        if (isinstance(item, dict) and item.get("Enabled", True) is not False)
+        or isinstance(item, str)
+    )
+    report["configSummary"] = {
+        "acpiAddEntries": len(acpi_add),
+        "enabledAcpiAddEntries": enabled_acpi,
+        "kernelAddEntries": len(kernel_add),
+        "enabledKernelAddEntries": enabled_kexts,
+        "uefiDriverEntries": len(drivers),
+        "enabledUefiDriverEntries": enabled_drivers,
+        "platformInfoIdentifiersRedacted": True,
+    }
+    if acpi_add and enabled_acpi == 0:
+        add_check(report, "opencore-acpi-enabled", "warning",
+                  "ACPI -> Add contains entries, but all are disabled")
+    else:
+        add_check(report, "opencore-acpi-enabled", "passed",
+                  f"{enabled_acpi} ACPI -> Add entries enabled")
+    if kernel_add and enabled_kexts == 0:
+        add_check(report, "opencore-kexts-enabled", "warning",
+                  "Kernel -> Add contains entries, but none are enabled")
+    else:
+        add_check(report, "opencore-kexts-enabled", "passed",
+                  f"{enabled_kexts} Kernel -> Add entries enabled")
+
+
 def validate_config_file(config_path, report, ocvalidate=None):
     """Parse and optionally schema-validate one standalone OpenCore config.plist."""
     config_path = Path(config_path).expanduser().resolve()
@@ -38,6 +134,7 @@ def validate_config_file(config_path, report, ocvalidate=None):
         add_check(report, "opencore-config-plist", "failed", "config.plist root must be a dictionary")
         return None
     add_check(report, "opencore-config-plist", "passed", "config.plist parsed successfully")
+    validate_config_diagnostics(config, report)
 
     if ocvalidate:
         try:
