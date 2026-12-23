@@ -12,6 +12,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QtTest>
+#include <utility>
 
 class FakeBackend final : public VirtualizationBackend
 {
