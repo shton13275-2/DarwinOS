@@ -58,6 +58,9 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
  QStringList args={"-name",c.name,"-machine","q35","-accel",a,"-cpu","max","-smp",QString::number(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-monitor","none","-serial","none","-parallel","none","-no-reboot"};
  if(assets.isConfigured()){
   args << "-display" << "default" << "-vga" << "std";
+  args << "-device" << "qemu-xhci,id=usb";
+  args << "-device" << "usb-kbd,bus=usb.0";
+  args << "-device" << "usb-tablet,bus=usb.0";
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=1,file=%1").arg(qemuOptionPath(assets.ovmfVars));
   args << "-device" << "ich9-ahci,id=sata";
