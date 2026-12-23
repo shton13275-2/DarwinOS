@@ -38,6 +38,31 @@ jobs:
       - name: Test asset validator with synthetic fixtures
         run: python3 tests/test-validate-darwinos-assets.py -v
 
+  opencore-schema-smoke:
+    name: OpenCore schema validator smoke test
+    runs-on: windows-latest
+    steps:
+      - name: Download official OpenCore release
+        shell: pwsh
+        run: |
+          $version = "1.0.8"
+          $archive = Join-Path $env:RUNNER_TEMP "OpenCore-$version-RELEASE.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "OpenCore-$version"
+          $url = "https://github.com/acidanthera/OpenCorePkg/releases/download/$version/OpenCore-$version-RELEASE.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+
+          $validator = Get-ChildItem -LiteralPath $extract -Filter "ocvalidate.exe" -File -Recurse | Select-Object -First 1
+          $sample = Join-Path $extract "Docs/Sample.plist"
+          if (-not $validator) { throw "ocvalidate.exe was not found in the official OpenCore release archive." }
+          if (-not (Test-Path -LiteralPath $sample -PathType Leaf)) { throw "Official Docs/Sample.plist was not found." }
+
+          & $validator.FullName --version
+          if ($LASTEXITCODE -ne 0) { throw "ocvalidate --version failed with exit code $LASTEXITCODE." }
+
+          & $validator.FullName $sample
+          if ($LASTEXITCODE -ne 0) { throw "Official Sample.plist failed ocvalidate with exit code $LASTEXITCODE." }
+
   qemu-qmp-smoke:
     name: QEMU QMP Smoke Test (no guest boot)
     runs-on: ubuntu-latest
