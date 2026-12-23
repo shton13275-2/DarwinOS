@@ -1,0 +1,124 @@
+name: Standalone Linux Image (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Branch containing the standalone image pipeline"
+        required: true
+        default: "feat/standalone-image-pipeline"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-standalone-image-manual
+  cancel-in-progress: true
+
+jobs:
+  build-debian-live-image:
+    name: Build Debian 13 UEFI live image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pipeline source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+
+      - name: Verify pipeline files
+        run: |
+          set -euo pipefail
+          test -f standalone/live-build/config/package-lists/darwinos-host.list.chroot || true
+          test -f scripts/validate-standalone-iso.sh
+          test -f tests/qemu-uefi-boot-smoke.py
+
+      - name: Install live-build tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            live-build debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
+            qemu-system-x86 ovmf
+
+      - name: Configure Debian 13 live system
+        run: |
+          mkdir -p standalone/live-build/config/package-lists
+          cat > standalone/live-build/config/package-lists/darwinos-host.list.chroot <<'EOF'
+          systemd-sysv
+          linux-image-amd64
+          firmware-linux
+          firmware-misc-nonfree
+          sudo
+          network-manager
+          openssh-client
+          qemu-system-x86
+          qemu-utils
+          ovmf
+          qt6-base-dev
+          xserver-xorg
+          xinit
+          openbox
+          dbus-x11
+          pciutils
+          usbutils
+          EOF
+          cd standalone/live-build
+          sudo lb config \
+            --distribution trixie \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --bootloaders "grub-efi" \
+            --debian-installer false \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --apt-recommends false \
+            --iso-application "DarwinOS Host Prototype" \
+            --iso-volume "DARWINOS_HOST" \
+            --bootappend-live "boot=live components console=tty0 console=ttyS0,115200n8"
+
+      - name: Build ISO
+        run: |
+          set -euo pipefail
+          cd standalone/live-build
+          sudo lb build
+          mkdir -p ../../dist
+          image="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$image"
+          sudo cp "$image" ../../dist/DarwinOS-Debian13-host-prototype-amd64.iso
+          sudo chown "$USER":"$USER" ../../dist/DarwinOS-Debian13-host-prototype-amd64.iso
+
+      - name: Validate ISO structure and checksum
+        run: |
+          set -euo pipefail
+          iso="dist/DarwinOS-Debian13-host-prototype-amd64.iso"
+          bash scripts/validate-standalone-iso.sh "$iso" dist/boot-catalog.txt dist/iso-file-list.txt
+          qemu-system-x86_64 --version | head -n 1
+
+      - name: Boot ISO with UEFI and QEMU TCG
+        run: |
+          set -euo pipefail
+          ovmf_dir="/usr/share/OVMF"
+          ovmf_code="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_CODE_4M.fd' -print -quit)"
+          ovmf_vars="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_VARS_4M.fd' -print -quit)"
+          if [ -z "$ovmf_code" ] || [ -z "$ovmf_vars" ]; then
+            ovmf_code="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_CODE.fd' -print -quit)"
+            ovmf_vars="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_VARS.fd' -print -quit)"
+          fi
+          test -n "$ovmf_code"
+          test -n "$ovmf_vars"
+          python3 tests/qemu-uefi-boot-smoke.py \
+            --iso dist/DarwinOS-Debian13-host-prototype-amd64.iso \
+            --ovmf-code "$ovmf_code" \
+            --ovmf-vars "$ovmf_vars" \
+            --report dist/qemu-uefi-smoke-report.json \
+            --serial-log dist/qemu-uefi-serial.log \
+            --timeout 120
+
+      - name: Upload standalone host prototype
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-Debian13-host-prototype-amd64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
