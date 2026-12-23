@@ -35,6 +35,8 @@ if(BUILD_TESTING)
         src/config_store.cpp
     )
 
+    target_include_directories(VmConfigTests PRIVATE src)
+
     target_link_libraries(VmConfigTests PRIVATE
         Qt6::Core
         Qt6::Test
