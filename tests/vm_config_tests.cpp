@@ -101,6 +101,24 @@ private slots:
         QFile::remove(RuntimeStateStore::filePath());
     }
 
+    void hostCpuCapabilitiesAppearInDiagnosticSummary()
+    {
+        HostCapabilities capabilities;
+        capabilities.operatingSystem = QStringLiteral("Windows 11");
+        capabilities.architecture = QStringLiteral("x86_64");
+        capabilities.cpuModel = QStringLiteral("Intel(R) Core(TM) i5");
+        capabilities.cpuFeatureProbeAvailable = true;
+        capabilities.cpuSse42 = true;
+        capabilities.cpuAvx = true;
+        capabilities.cpuAvx2 = false;
+
+        const QString summary = capabilities.summary();
+        QVERIFY(summary.contains(QStringLiteral("Intel(R) Core(TM) i5")));
+        QVERIFY(summary.contains(QStringLiteral("SSE4.2=available")));
+        QVERIFY(summary.contains(QStringLiteral("AVX=available")));
+        QVERIFY(summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
+    }
+
     void qemuArgumentsArePassedAsSeparateValues()
     {
         const VmConfig config;
