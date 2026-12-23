@@ -256,4 +256,4 @@ DarwinOS/
 - Repository: https://github.com/shton13275-2/DarwinOS
 - Actions: https://github.com/shton13275-2/DarwinOS/actions
 - 現在の段階: ランチャー初期試作
-- 現在のバージョン表記: 0.1.0
+- 現在のバージョン表記: 0.2.0
