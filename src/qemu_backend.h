@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
+#include <QStringList>
 class QTimer;
 class QemuBackend final : public QObject, public VirtualizationBackend {
  Q_OBJECT
