@@ -260,6 +260,10 @@ private slots:
         expected.cpuCores = 6;
         expected.memoryMiB = 12288;
         expected.diskGiB = 128;
+        expected.ovmfCodePath = QStringLiteral("C:/VM/OVMF_CODE.fd");
+        expected.ovmfVarsPath = QStringLiteral("C:/VM/OVMF_VARS.fd");
+        expected.openCoreDiskPath = QStringLiteral("C:/VM/OpenCore.raw");
+        expected.systemDiskPath = QStringLiteral("C:/VM/macOS.qcow2");
 
         QString error;
         QVERIFY2(ConfigStore::save(expected, &error), qPrintable(error));
@@ -271,6 +275,10 @@ private slots:
         QCOMPARE(actual.cpuCores, expected.cpuCores);
         QCOMPARE(actual.memoryMiB, expected.memoryMiB);
         QCOMPARE(actual.diskGiB, expected.diskGiB);
+        QCOMPARE(actual.ovmfCodePath, expected.ovmfCodePath);
+        QCOMPARE(actual.ovmfVarsPath, expected.ovmfVarsPath);
+        QCOMPARE(actual.openCoreDiskPath, expected.openCoreDiskPath);
+        QCOMPARE(actual.systemDiskPath, expected.systemDiskPath);
     }
 
     void savesAndLoadsMultipleVMs()
