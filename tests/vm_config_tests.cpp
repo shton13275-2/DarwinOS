@@ -63,33 +63,6 @@ public:
 };
 
 
-class UnavailableBackend final : public VirtualizationBackend
-{
-public:
-    QString id() const override { return QStringLiteral("unavailable"); }
-    QString displayName() const override { return QStringLiteral("Unavailable backend"); }
-    bool isAvailable(QString *reason = nullptr) const override
-    {
-        if (reason) *reason = QStringLiteral("Backend is not available");
-        return false;
-    }
-    VmRuntimeState state(const QString &vmId) const override
-    {
-        Q_UNUSED(vmId)
-        return VmRuntimeState::Unsupported;
-    }
-    void startAsync(const VmConfig &config, Completion completion) override
-    {
-        Q_UNUSED(config)
-        if (completion) completion({false, QStringLiteral("Backend unavailable")});
-    }
-    void stopAsync(const QString &vmId, Completion completion) override
-    {
-        Q_UNUSED(vmId)
-        if (completion) completion({false, QStringLiteral("Backend unavailable")});
-    }
-};
-
 class VmConfigTests final : public QObject
 {
     Q_OBJECT
