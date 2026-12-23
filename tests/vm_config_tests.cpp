@@ -1,6 +1,7 @@
 #include "config_store.h"
 #include "vm_config.h"
 #include "virtualization_backend.h"
+#include "runtime_state.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -183,6 +184,46 @@ private slots:
         QVERIFY(!ConfigStore::loadAll(&configs, &error));
         QVERIFY(!error.isEmpty());
         file.remove();
+    }
+
+    void runtimeSnapshotRecoversActiveStatesAsUnknown()
+    {
+        VmRuntimeRecord running;
+        running.vmId = QStringLiteral("vm-running");
+        running.lastKnownState = VmRuntimeState::Running;
+        running.lastTransitionUtc = QStringLiteral("2026-12-23T00:00:00Z");
+        running.lastMessage = QStringLiteral("Guest process started");
+
+        VmRuntimeRecord stopped;
+        stopped.vmId = QStringLiteral("vm-stopped");
+        stopped.lastKnownState = VmRuntimeState::Stopped;
+
+        QString error;
+        QVERIFY2(RuntimeStateStore::saveAll({running, stopped}, &error), qPrintable(error));
+
+        QList<VmRuntimeRecord> loaded;
+        QVERIFY2(RuntimeStateStore::loadAll(&loaded, &error), qPrintable(error));
+        QCOMPARE(loaded.size(), 2);
+        QCOMPARE(loaded.at(0).lastKnownState, VmRuntimeState::Unknown);
+        QCOMPARE(loaded.at(0).lastMessage, running.lastMessage);
+        QCOMPARE(loaded.at(1).lastKnownState, VmRuntimeState::Stopped);
+    }
+
+    void runtimeSnapshotBoundsLogAndRejectsDuplicateIds()
+    {
+        VmRuntimeRecord record;
+        record.vmId = QStringLiteral("vm-log");
+        for (int i = 0; i < 205; ++i)
+            record.recentLog.append(QString::number(i));
+
+        QString error;
+        QVERIFY2(RuntimeStateStore::saveAll({record}, &error), qPrintable(error));
+        QList<VmRuntimeRecord> loaded;
+        QVERIFY2(RuntimeStateStore::loadAll(&loaded, &error), qPrintable(error));
+        QCOMPARE(loaded.first().recentLog.size(), 200);
+        QCOMPARE(loaded.first().recentLog.first(), QStringLiteral("5"));
+        QVERIFY(!RuntimeStateStore::saveAll({record, record}, &error));
+        QVERIFY(!error.isEmpty());
     }
 };
 
