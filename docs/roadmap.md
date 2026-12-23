@@ -39,6 +39,8 @@
 - [x] Verify the updated Windows build and test suite in CI (Run #76).
 
 ## Milestone 0.6 — Real backend integration
+
+**Initial guest release: macOS 26 Tahoe.** The first boot-validation milestone targets macOS 26 only. macOS 27+ work is deferred until macOS 26 installer boot, installation, and first boot have been verified on the target Windows host.
 - [x] Research candidate backends and document the Windows/macOS target in [backend-selection.md](backend-selection.md).
 - [x] Set initial host target to Windows 11 x86-64.
 - [x] Add initial host capability detection (OS, architecture, Windows-visible CPU virtualization capability).
