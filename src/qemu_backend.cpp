@@ -55,8 +55,9 @@ static QString qemuOptionPath(QString path)
 QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a){return buildArguments(c,a,QemuBootAssets{});}
 QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const QemuBootAssets &assets)
 {
- QStringList args={"-name",c.name,"-machine","q35","-accel",a,"-cpu","max","-smp",QString::number(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-display","none","-monitor","none","-serial","none","-parallel","none","-no-reboot"};
+ QStringList args={"-name",c.name,"-machine","q35","-accel",a,"-cpu","max","-smp",QString::number(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-monitor","none","-serial","none","-parallel","none","-no-reboot"};
  if(assets.isConfigured()){
+  args << "-display" << "default" << "-vga" << "std";
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
   args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=1,file=%1").arg(qemuOptionPath(assets.ovmfVars));
   args << "-device" << "ich9-ahci,id=sata";
@@ -71,6 +72,8 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
       ? QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")
       : QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=3"));
   args << "-boot" << "menu=on";
+ } else {
+  args << "-display" << "none";
  }
  args << "-qmp" << "stdio";
  return args;
