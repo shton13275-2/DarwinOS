@@ -7,6 +7,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
@@ -20,7 +21,7 @@ class VmSettingsDialog final : public QDialog
 {
 public:
     explicit VmSettingsDialog(const VmConfig &config, QWidget *parent = nullptr)
-        : QDialog(parent)
+        : QDialog(parent), originalId(config.id)
     {
         setWindowTitle(QStringLiteral("VM Settings"));
         setMinimumWidth(380);
@@ -60,17 +61,14 @@ public:
         buttons->addWidget(saveButton);
         layout->addLayout(buttons);
 
-        connect(saveButton, &QPushButton::clicked, this, [this] {
-            accept();
-        });
-        connect(cancelButton, &QPushButton::clicked, this, [this] {
-            reject();
-        });
+        connect(saveButton, &QPushButton::clicked, this, [this] { accept(); });
+        connect(cancelButton, &QPushButton::clicked, this, [this] { reject(); });
     }
 
     VmConfig config() const
     {
         VmConfig result;
+        result.id = originalId;
         result.name = nameEdit->text().trimmed();
         result.cpuCores = cpuSpin->value();
         result.memoryMiB = memorySpin->value();
@@ -79,6 +77,7 @@ public:
     }
 
 private:
+    QString originalId;
     QLineEdit *nameEdit = nullptr;
     QSpinBox *cpuSpin = nullptr;
     QSpinBox *memorySpin = nullptr;
@@ -103,12 +102,12 @@ int main(int argc, char *argv[])
 
     QMainWindow window;
     window.setWindowTitle(QStringLiteral("DarwinOS Lite"));
-    window.resize(720, 480);
+    window.resize(760, 560);
 
     auto *central = new QWidget(&window);
     auto *layout = new QVBoxLayout(central);
-    layout->setContentsMargins(36, 32, 36, 32);
-    layout->setSpacing(18);
+    layout->setContentsMargins(32, 28, 32, 28);
+    layout->setSpacing(14);
 
     auto *title = new QLabel(QStringLiteral("DarwinOS Lite"), central);
     QFont titleFont = title->font();
@@ -117,72 +116,159 @@ int main(int argc, char *argv[])
     title->setFont(titleFont);
 
     auto *subtitle = new QLabel(
-        QStringLiteral("A lightweight launcher prototype"), central);
-
+        QStringLiteral("Manage virtual machine configurations"), central);
+    auto *vmList = new QListWidget(central);
+    vmList->setMinimumHeight(180);
     auto *status = new QLabel(central);
     status->setObjectName(QStringLiteral("statusLabel"));
     status->setWordWrap(true);
 
+    auto *addButton = new QPushButton(QStringLiteral("New VM"), central);
+    auto *editButton = new QPushButton(QStringLiteral("Edit"), central);
+    auto *deleteButton = new QPushButton(QStringLiteral("Delete"), central);
     auto *startButton = new QPushButton(QStringLiteral("START"), central);
     startButton->setMinimumHeight(44);
-    auto *settingsButton = new QPushButton(QStringLiteral("VM Settings"), central);
+
+    auto *manageButtons = new QHBoxLayout();
+    manageButtons->addWidget(addButton);
+    manageButtons->addWidget(editButton);
+    manageButtons->addWidget(deleteButton);
+    manageButtons->addStretch();
 
     layout->addWidget(title);
     layout->addWidget(subtitle);
-    layout->addSpacing(24);
+    layout->addWidget(vmList, 1);
+    layout->addLayout(manageButtons);
     layout->addWidget(status);
-    layout->addStretch();
     layout->addWidget(startButton);
-    layout->addWidget(settingsButton);
 
-    VmConfig currentConfig;
-    bool configured = ConfigStore::load(&currentConfig);
+    QList<VmConfig> configs;
+    QString loadError;
+    if (!ConfigStore::loadAll(&configs, &loadError) &&
+        !loadError.startsWith(QStringLiteral("No VM configuration"))) {
+        QMessageBox::warning(&window, QStringLiteral("Configuration warning"), loadError);
+    }
 
-    const auto refreshStatus = [&] {
-        if (configured) {
-            status->setText(QStringLiteral("Configuration saved\n") +
-                            configSummary(currentConfig));
-            startButton->setEnabled(true);
-        } else {
-            status->setText(QStringLiteral("Virtual machine: Not configured"));
-            startButton->setEnabled(false);
+    const auto selectedIndex = [&]() -> int {
+        const auto *item = vmList->currentItem();
+        if (!item)
+            return -1;
+        const QString id = item->data(Qt::UserRole).toString();
+        for (int i = 0; i < configs.size(); ++i) {
+            if (configs.at(i).id == id)
+                return i;
         }
+        return -1;
     };
-    refreshStatus();
 
-    QObject::connect(settingsButton, &QPushButton::clicked, &window, [&] {
-        VmSettingsDialog dialog(currentConfig, &window);
+    const auto refresh = [&] {
+        const QString selectedId = vmList->currentItem()
+            ? vmList->currentItem()->data(Qt::UserRole).toString() : QString();
+        vmList->clear();
+        int restoreRow = -1;
+        for (int i = 0; i < configs.size(); ++i) {
+            auto *item = new QListWidgetItem(configs.at(i).name, vmList);
+            item->setData(Qt::UserRole, configs.at(i).id);
+            if (configs.at(i).id == selectedId)
+                restoreRow = i;
+        }
+        if (!configs.isEmpty()) {
+            vmList->setCurrentRow(restoreRow >= 0 ? restoreRow : 0);
+        }
+        const int index = selectedIndex();
+        const bool hasSelection = index >= 0;
+        editButton->setEnabled(hasSelection);
+        deleteButton->setEnabled(hasSelection);
+        startButton->setEnabled(hasSelection);
+        if (hasSelection)
+            status->setText(QStringLiteral("Configuration saved\n") +
+                            configSummary(configs.at(index)));
+        else
+            status->setText(QStringLiteral("No virtual machines configured."));
+    };
+
+    const auto persist = [&]() -> bool {
+        QString error;
+        if (!ConfigStore::saveAll(configs, &error)) {
+            QMessageBox::critical(&window, QStringLiteral("Save failed"), error);
+            return false;
+        }
+        return true;
+    };
+
+    QObject::connect(vmList, &QListWidget::currentRowChanged, &window,
+                     [&](int) { refresh(); });
+
+    QObject::connect(addButton, &QPushButton::clicked, &window, [&] {
+        VmConfig fresh;
+        fresh.name = QStringLiteral("New VM");
+        VmSettingsDialog dialog(fresh, &window);
         if (dialog.exec() != QDialog::Accepted)
             return;
-
         const VmConfig candidate = dialog.config();
         QString error;
         if (!candidate.isValid(&error)) {
             QMessageBox::warning(&window, QStringLiteral("Invalid settings"), error);
             return;
         }
-        if (!ConfigStore::save(candidate, &error)) {
-            QMessageBox::critical(&window, QStringLiteral("Save failed"), error);
+        configs.append(candidate);
+        if (persist())
+            refresh();
+        else
+            configs.removeLast();
+    });
+
+    QObject::connect(editButton, &QPushButton::clicked, &window, [&] {
+        const int index = selectedIndex();
+        if (index < 0)
+            return;
+        VmSettingsDialog dialog(configs.at(index), &window);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        const VmConfig previous = configs.at(index);
+        configs[index] = dialog.config();
+        if (!configs.at(index).isValid()) {
+            configs[index] = previous;
+            QMessageBox::warning(&window, QStringLiteral("Invalid settings"),
+                                 QStringLiteral("Please check the VM settings."));
             return;
         }
+        if (persist())
+            refresh();
+        else
+            configs[index] = previous;
+    });
 
-        currentConfig = candidate;
-        configured = true;
-        refreshStatus();
-        QMessageBox::information(
-            &window,
-            QStringLiteral("Settings saved"),
-            QStringLiteral("VM configuration was saved successfully."));
+    QObject::connect(deleteButton, &QPushButton::clicked, &window, [&] {
+        const int index = selectedIndex();
+        if (index < 0)
+            return;
+        const QString name = configs.at(index).name;
+        if (QMessageBox::question(
+                &window, QStringLiteral("Delete VM"),
+                QStringLiteral("Delete the configuration for '%1'?").arg(name)) !=
+            QMessageBox::Yes)
+            return;
+        const VmConfig removed = configs.takeAt(index);
+        if (persist())
+            refresh();
+        else {
+            configs.insert(index, removed);
+            refresh();
+        }
     });
 
     QObject::connect(startButton, &QPushButton::clicked, &window, [&] {
+        const int index = selectedIndex();
+        if (index < 0)
+            return;
         QMessageBox::information(
-            &window,
-            QStringLiteral("Virtualization unavailable"),
-            QStringLiteral("The VM settings are saved, but no virtualization "
+            &window, QStringLiteral("Virtualization unavailable"),
+            QStringLiteral("The configuration is saved, but no virtualization "
                            "backend is connected yet. The VM has not been started."));
     });
 
+    refresh();
     window.setCentralWidget(central);
     window.setStyleSheet(R"(
         QMainWindow, QWidget {
@@ -191,12 +277,14 @@ int main(int argc, char *argv[])
             font-family: "Segoe UI";
             font-size: 14px;
         }
-        QLabel#statusLabel {
+        QListWidget, QLabel#statusLabel {
             background: #1b1f27;
             border: 1px solid #303744;
             border-radius: 10px;
-            padding: 16px;
+            padding: 12px;
         }
+        QListWidget::item { padding: 10px; border-radius: 6px; }
+        QListWidget::item:selected { background: #343b49; }
         QPushButton {
             background: #343b49;
             border: 0;
