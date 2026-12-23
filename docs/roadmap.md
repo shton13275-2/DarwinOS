@@ -46,7 +46,11 @@
 - [x] Detect Windows Hypervisor Platform optional-feature state with enabled/disabled/unknown results (read-only DISM query).
 - [ ] Confirm actual host CPU, Windows edition, RAM, and free storage.
 - [x] Implement QEMU process and QMP lifecycle integration (process-level only; guest boot is not yet supported).
-- [ ] Verify macOS boot compatibility on the target host and selected QEMU machine configuration.
+- [x] Add OVMF / OpenCore / system disk boot asset configuration and QEMU argument generation.
+- [x] Add optional read-only macOS installer ISO CD-ROM attachment and persist its path.
+- [ ] Verify OpenCore actually boots on the target host and reaches its picker.
+- [ ] Verify the installer ISO boots and displays the macOS installer.
+- [ ] Verify macOS installation and first boot on the target host.
 
 ## Longer-term research
 - [ ] Document hardware and host compatibility before attempting macOS integration.
