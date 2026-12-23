@@ -58,3 +58,19 @@ python scripts/validate-darwinos-assets.py --efi-root E:\\ --recovery-root C:\\D
 The EFI root is the mounted volume root containing the `EFI` directory. The Recovery root is the directory containing `BaseSystem.dmg` and `BaseSystem.chunklist`. If an input is omitted, it is marked `skipped`; use `--require-efi` or `--require-recovery` to make that input mandatory. CI runs unit tests against synthetic fixtures, not the developer's private EFI or Recovery files.
 
 This is a structural presence/config-reference check only. It does not validate Apple chunklist contents, code signatures, driver/kext compatibility, OpenCore semantics with `ocvalidate`, or actual guest boot. No macOS guest is started.
+
+
+## OpenCore schema validation with ocvalidate
+
+The asset validator can additionally run the `ocvalidate` executable from the same OpenCore release as the EFI being checked:
+
+```powershell
+python scripts/validate-darwinos-assets.py `
+  --efi-root E:\ `
+  --ocvalidate C:\OpenCore-1.0.8-RELEASE\Utilities\ocvalidate\ocvalidate.exe `
+  --report artifacts\assets-report.json
+```
+
+The `opencore-schema` report check records the validator output and fails the overall result when `ocvalidate` returns a non-zero exit code or cannot be run. Always use the validator shipped with the matching OpenCore version; newer validators may reject older configurations.
+
+GitHub Actions downloads the official OpenCore 1.0.8 release and runs its `ocvalidate.exe` against that release's own `Docs/Sample.plist`. This verifies the official validator toolchain in CI. It does **not** validate a developer's private EFI unless that EFI is explicitly supplied to the local command above. No private EFI or Recovery files are uploaded, and no guest OS is booted.
