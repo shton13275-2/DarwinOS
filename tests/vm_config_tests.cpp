@@ -134,6 +134,12 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("qemu-xhci,id=usb")));
         QVERIFY(args.contains(QStringLiteral("usb-kbd,bus=usb.0")));
         QVERIFY(args.contains(QStringLiteral("usb-tablet,bus=usb.0")));
+        const int netdevIndex = args.indexOf(QStringLiteral("-netdev"));
+        QVERIFY(netdevIndex >= 0);
+        QCOMPARE(args.at(netdevIndex + 1), QStringLiteral("user,id=net0"));
+        const int nicIndex = args.indexOf(QStringLiteral("-device"), netdevIndex + 2);
+        QVERIFY(nicIndex >= 0);
+        QCOMPARE(args.at(nicIndex + 1), QStringLiteral("e1000-82545em,netdev=net0"));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=C:/VM/OVMF_CODE.fd")));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
