@@ -72,6 +72,43 @@ class AssetValidatorTests(unittest.TestCase):
         check = next(item for item in report["checks"] if item["name"] == "opencore-kext-duplicates")
         self.assertEqual(check["status"], "warning")
 
+    def test_recovery_readiness_checks_required_open_core_components(self):
+        config = {
+            "ACPI": {"Add": []},
+            "Kernel": {"Add": [
+                {"BundlePath": "Lilu.kext", "Enabled": True},
+                {"BundlePath": "VirtualSMC.kext", "Enabled": True},
+            ]},
+            "UEFI": {"Drivers": [
+                {"Path": "OpenRuntime.efi", "Enabled": True},
+                {"Path": "OpenHfsPlus.efi", "Enabled": True},
+            ]},
+            "PlatformInfo": {"Generic": {"SystemProductName": "iMac19,1"}},
+        }
+        report = {"checks": []}
+        validator.validate_config_diagnostics(config, report)
+        checks = {item["name"]: item["status"] for item in report["checks"]}
+        self.assertEqual(checks["opencore-openruntime"], "passed")
+        self.assertEqual(checks["opencore-hfs-driver"], "passed")
+        self.assertEqual(checks["opencore-virtualsmc"], "passed")
+        self.assertEqual(checks["opencore-virtualsmc-dependency"], "passed")
+        self.assertEqual(checks["opencore-smbios-product"], "passed")
+
+    def test_recovery_readiness_warns_when_open_core_components_are_missing(self):
+        config = {
+            "ACPI": {"Add": []},
+            "Kernel": {"Add": []},
+            "UEFI": {"Drivers": []},
+            "PlatformInfo": {"Generic": {}},
+        }
+        report = {"checks": []}
+        validator.validate_config_diagnostics(config, report)
+        checks = {item["name"]: item["status"] for item in report["checks"]}
+        self.assertEqual(checks["opencore-openruntime"], "warning")
+        self.assertEqual(checks["opencore-hfs-driver"], "warning")
+        self.assertEqual(checks["opencore-virtualsmc"], "warning")
+        self.assertEqual(checks["opencore-smbios-product"], "warning")
+
     def test_config_diagnostics_summary_never_contains_platform_identifiers(self):
         config = {
             "ACPI": {"Add": []},
