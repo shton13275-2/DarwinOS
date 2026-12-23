@@ -136,6 +136,7 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("qemu-xhci,id=usb")));
         QVERIFY(args.contains(QStringLiteral("usb-kbd,bus=usb.0")));
         QVERIFY(args.contains(QStringLiteral("usb-tablet,bus=usb.0")));
+        QVERIFY(!args.contains(QStringLiteral("ich9-ahci,id=sata")));
         const int netdevIndex = args.indexOf(QStringLiteral("-netdev"));
         QVERIFY(netdevIndex >= 0);
         QCOMPARE(args.at(netdevIndex + 1), QStringLiteral("user,id=net0"));
@@ -146,10 +147,10 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=system,format=qcow2,file=C:/VM/macOS.qcow2")));
-        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.2,drive=opencore,bootindex=1")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.2,drive=opencore,bootindex=1")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=installer,media=cdrom,readonly=on,format=raw,file=C:/VM/Install macOS.iso")));
-        QVERIFY(args.contains(QStringLiteral("ide-cd,bus=sata.1,drive=installer,bootindex=2")));
-        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=3")));
+        QVERIFY(args.contains(QStringLiteral("ide-cd,bus=ide.1,drive=installer,bootindex=2")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=3")));
     }
 
     void qemuInstallerIsoIsOptionalAndValidatedWhenProvided()
@@ -180,8 +181,8 @@ private slots:
         QVERIFY2(assets.isValid(&reason), qPrintable(reason));
         VmConfig config;
         QStringList args = QemuBackend::buildArguments(config, QStringLiteral("tcg"), assets);
-        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")));
-        QVERIFY(!args.contains(QStringLiteral("ide-cd,bus=sata.1,drive=installer,bootindex=2")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=2")));
+        QVERIFY(!args.contains(QStringLiteral("ide-cd,bus=ide.1,drive=installer,bootindex=2")));
 
         assets.installerIso = directory.filePath(QStringLiteral("missing-installer.iso"));
         QVERIFY(!assets.isValid(&reason));
