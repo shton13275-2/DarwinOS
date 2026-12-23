@@ -860,6 +860,44 @@ private slots:
         QVERIFY(!host.canUseWHPX());
     }
 
+    void kvmSelectionRequiresQemuSupportAndAccessibleDevice()
+    {
+        HostCapabilities host;
+        host.isLinux = true;
+        host.qemuAvailable = true;
+        host.qemuKvmSupported = true;
+        host.kvmDeviceAvailable = true;
+        QVERIFY(host.canUseKVM());
+
+        host.kvmDeviceAvailable = false;
+        QVERIFY(!host.canUseKVM());
+        host.kvmDeviceAvailable = true;
+        host.qemuKvmSupported = false;
+        QVERIFY(!host.canUseKVM());
+        host.qemuKvmSupported = true;
+        host.qemuAvailable = false;
+        QVERIFY(!host.canUseKVM());
+        host.qemuAvailable = true;
+        host.isLinux = false;
+        QVERIFY(!host.canUseKVM());
+    }
+
+    void hostCapabilitySummaryReportsKvmSignals()
+    {
+        HostCapabilities host;
+        host.operatingSystem = QStringLiteral("Debian GNU/Linux");
+        host.architecture = QStringLiteral("x86_64");
+        host.isLinux = true;
+        host.kvmDeviceAvailable = true;
+        host.qemuAvailable = true;
+        host.qemuVersion = QStringLiteral("QEMU emulator version 10.2.0");
+        host.qemuKvmSupported = true;
+
+        const QString summary = host.summary();
+        QVERIFY(summary.contains(QStringLiteral("KVM device (/dev/kvm): accessible")));
+        QVERIFY(summary.contains(QStringLiteral("KVM support in QEMU build: yes")));
+    }
+
     void hostCapabilitySummaryReportsIndependentWHPXSignals()
     {
         HostCapabilities host;
