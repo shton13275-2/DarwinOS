@@ -96,7 +96,10 @@ if (-not [string]::IsNullOrWhiteSpace($EfiSource)) {
             & $ocvalidate.Source $configPath
             if ($LASTEXITCODE -eq 0) { Write-Check "OK" "ocvalidate passed."; $efiValidationPassed = $true }
             else { Write-Check "FAIL" "ocvalidate returned exit code $LASTEXITCODE." }
-        } else { Write-Check "WARN" "ocvalidate was not found on PATH. XML parsing is not a substitute for OpenCore schema validation." }
+        } else {
+            if ($CopyEfi) { $efiValidationPassed = $false; Write-Check "FAIL" "ocvalidate is required for -CopyEfi. Add the matching OpenCore Utilities directory to PATH." }
+            else { Write-Check "WARN" "ocvalidate was not found on PATH. XML parsing is not a substitute for OpenCore schema validation." }
+        }
     }
 } elseif ($CopyEfi) { Write-Check "FAIL" "-CopyEfi requires -EfiSource." }
 if ($CopyEfi) {
