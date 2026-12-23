@@ -56,3 +56,11 @@ The current process-level runtime, OVMF/OpenCore/system-disk wiring, installer I
 ## Current recommendation
 
 Do not implement a hypervisor from scratch. Preserve the backend abstraction and use QEMU as the first backend candidate for the Windows target. The immediate engineering work is now host-specific validation: record the installed QEMU version and actual CPU/Windows edition, validate the provisional `Haswell-noTSX` named CPU profile under WHPX, then verify the supplied OpenCore/VirtualSMC environment reaches its picker and boots the macOS 26 installer. Keep macOS 27+ deferred until macOS 26 has completed installation and first boot.
+
+## Standalone DarwinOS host direction
+
+The Windows-hosted QEMU/WHPX backend is the first development stage, not the final product architecture. The long-term target is a directly UEFI-bootable DarwinOS host that does not require Windows and runs the macOS guest as a VM.
+
+A separate provisional architecture decision is documented in [standalone-architecture.md](standalone-architecture.md). The current recommendation is a minimal Debian 13 amd64 host with QEMU/KVM for the first standalone prototype. KVM is the Linux acceleration path; WHPX remains Windows-only. This recommendation is provisional until the image, KVM, host devices, and UI are tested on the target PC.
+
+Keep the shared VM configuration, lifecycle controller, QMP handling, and portable validation separate from host-specific WHPX/DISM/Windows process code and Linux KVM/systemd/device code. Do not assume that the existing Windows QEMU arguments can be reused unchanged on Linux.
