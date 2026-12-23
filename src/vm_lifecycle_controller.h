@@ -4,7 +4,6 @@
 
 #include <QObject>
 #include <QHash>
-#include <QList>
 
 class VirtualizationBackend;
 
@@ -32,7 +31,7 @@ private:
         bool stopping = false;
     };
 
-    bool beginOperation(const QString &vmId, bool stopping, QString *error);
+    bool beginOperation(const VmConfig &config, bool stopping, QString *error);
     void finishOperation(const QString &vmId, quint64 operationId,
                          bool stopping, const BackendResult &result);
     void setRecordState(const QString &vmId, VmRuntimeState state,
