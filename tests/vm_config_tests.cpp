@@ -147,6 +147,28 @@ private slots:
         QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
     }
 
+    void qemuBackendAcceptsOnlyPlatformAccelerators()
+    {
+        QemuBackend backend(QStringLiteral("unused"));
+
+#ifdef Q_OS_WIN
+        backend.setAccelerator(QStringLiteral("kvm"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+        backend.setAccelerator(QStringLiteral("whpx"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (WHPX)"));
+#elif defined(Q_OS_LINUX)
+        backend.setAccelerator(QStringLiteral("whpx"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+        backend.setAccelerator(QStringLiteral("kvm"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (KVM)"));
+#else
+        backend.setAccelerator(QStringLiteral("kvm"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+        backend.setAccelerator(QStringLiteral("tcg"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+#endif
+    }
+
     void qemuArgumentsArePassedAsSeparateValues()
     {
         const VmConfig config;
