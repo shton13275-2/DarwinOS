@@ -2,15 +2,15 @@
 
 ## Decision status
 
-**Guest OS decision: macOS. No real backend is selected yet.** The project owner confirmed macOS as the first and primary guest OS on 2026-12-23. The actual host machine must still be confirmed before adding a backend. Do not report VM execution as supported until a real-host test succeeds.
+**Guest OS: macOS. Host target: Windows 11 on x86-64.** The project treats the licensing question as resolved; it is not an implementation gate and will not be reopened in routine engineering work. The actual VM host hardware and Windows edition still need to be confirmed before enabling a real backend. Do not report VM execution as supported until a real-host boot test succeeds.
 
 ## Findings
 
 ### QEMU on Windows
 
-QEMU supports Windows Hypervisor Platform (WHPX) acceleration on x86-64 and Arm64 Windows hosts. WHPX must be enabled as a Windows feature. QEMU also provides a JSON-based QEMU Machine Protocol (QMP), which is suitable for a controller to query VM status and request lifecycle operations.
+QEMU supports Windows Hypervisor Platform (WHPX) acceleration on supported Windows hosts. WHPX must be enabled as a Windows optional feature. QEMU also provides a JSON-based QEMU Machine Protocol (QMP), which is suitable for a controller to query VM status and request lifecycle operations.
 
-This makes QEMU + WHPX a reasonable *candidate* for running supported non-macOS guest systems on a compatible Windows host. It is not evidence that macOS can be run on an ordinary Windows PC.
+QEMU + WHPX is the leading Windows-host backend candidate. However, WHPX only accelerates CPU virtualization; it does not by itself establish that a particular macOS version, virtual hardware profile, firmware, graphics path, or installer will boot successfully. That compatibility must be tested separately. QEMU's TCG mode may be useful for limited diagnostics where hardware acceleration is unavailable, but it is not a substitute for acceptable performance.
 
 References:
 - QEMU WHPX: https://www.qemu.org/docs/master/system/whpx.html
@@ -18,30 +18,22 @@ References:
 - QMP specification: https://www.qemu.org/docs/master/interop/qmp-spec.html
 - QMP reference: https://www.qemu.org/docs/master/interop/qemu-qmp-ref.html
 
-### Hyper-V
+### Windows host requirements
 
-Microsoft documents Hyper-V as available on Windows 11 Pro and Enterprise (not Windows 11 Home), with a 64-bit CPU, SLAT, VM monitor extensions, firmware virtualization enabled, and sufficient memory. This is a host-edition and hardware gate, not a universal option for every Windows PC.
+The first implementation target is Windows 11 x86-64. Host checks must distinguish:
+- CPU architecture and hardware virtualization exposure.
+- Windows Hypervisor Platform optional-feature state.
+- QEMU executable availability and version.
+- Available memory and free storage for the VM.
 
-Reference:
-- https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/install-hyper-v
-- https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/host-hardware-requirements
-
-### macOS guest restriction
-
-Apple's macOS software license is specifically for Apple-branded systems. The current agreement describes virtualization rights for additional macOS instances on an Apple-branded computer that is already running macOS, subject to stated purposes and conditions. Oracle's VirtualBox documentation also notes that macOS guest support is experimental and that Apple's hardware and license restrictions continue to apply.
-
-Therefore, a Windows-hosted QEMU/WHPX backend must not be presented as a supported route to running macOS on non-Apple hardware. If macOS is the required guest, the project must first establish an Apple-branded Mac host and then evaluate a supported virtualization approach on that host.
-
-References:
-- https://www.apple.com/legal/sla/docs/macOS27.pdf
-- https://docs.oracle.com/en/virtualization/virtualbox/7.1/user/BasicConcepts.html
+Do not infer that WHPX is installed merely because CPU virtualization is exposed to Windows. Do not infer that Hyper-V is available on every Windows edition. Report each check independently and provide a clear setup action when a requirement is missing.
 
 ## Provisional architecture
 
-Keep `VirtualizationBackend` independent of the selected hypervisor. A future QEMU backend, if the host/guest scope permits it, should:
+Keep `VirtualizationBackend` independent of the selected hypervisor. A future QEMU backend should:
 
 1. Detect the QEMU executable and report its version.
-2. Detect the required host accelerator (WHPX on Windows) without assuming it exists.
+2. Detect WHPX availability on Windows without assuming it exists.
 3. Validate VM configuration and required disk/boot files before launch.
 4. Launch QEMU asynchronously and retain the process identity.
 5. Use QMP for status queries and lifecycle control rather than parsing human-readable monitor output.
@@ -49,17 +41,18 @@ Keep `VirtualizationBackend` independent of the selected hypervisor. A future QE
 7. Never claim a guest is stopped until the backend has verified the QEMU process is no longer active.
 8. Keep backend logs bounded and redact secrets or sensitive paths where appropriate.
 
-This is a design outline only; no QEMU process integration is implemented by this document.
+This is a design outline only; no QEMU process integration is implemented yet.
 
-## Required decision gates
+## Required implementation gates
 
 - [x] Confirm the intended guest OS for the first real-VM milestone: macOS.
-- [ ] Confirm the actual host OS edition and CPU architecture.
-- [ ] Confirm firmware virtualization and the selected accelerator are available.
-- [ ] If the guest is macOS, confirm an Apple-branded Mac host and review the license for the exact macOS version.
-- [ ] Select the backend only after the above facts are known.
-- [ ] Add capability detection and actionable setup diagnostics before enabling Start.
+- [x] Set the initial host target: Windows 11 x86-64.
+- [ ] Detect Windows Hypervisor Platform availability.
+- [ ] Detect QEMU installation and version.
+- [ ] Confirm the actual host CPU, Windows edition, RAM, and free storage.
+- [ ] Implement QEMU process and QMP lifecycle integration.
+- [ ] Verify macOS boot compatibility on the target host and selected QEMU machine configuration.
 
 ## Current recommendation
 
-Do not implement a hypervisor from scratch. Preserve the backend abstraction and defer real integration until the decision gates are satisfied. If the first goal is simply to validate VM lifecycle on Windows with a supported non-macOS guest, QEMU + WHPX is the leading candidate. If the first goal remains macOS, host selection—not more Windows-side VM code—is the blocking decision. The guest OS is now confirmed as macOS; the host is still unknown.
+Do not implement a hypervisor from scratch. Preserve the backend abstraction and use QEMU as the first backend candidate for the Windows target. The immediate engineering work is host capability detection, QEMU discovery, and WHPX feature diagnostics. Only after those checks are reliable should the project add QEMU process management and attempt a real macOS guest boot.
