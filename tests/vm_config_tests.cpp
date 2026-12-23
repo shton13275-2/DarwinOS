@@ -113,6 +113,8 @@ private slots:
         QCOMPARE(args.at(accelIndex + 1), QStringLiteral("whpx"));
         QVERIFY(args.contains(QStringLiteral("-qmp")));
         QVERIFY(args.contains(QStringLiteral("stdio")));
+        QVERIFY(args.contains(QStringLiteral("-display")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-display")) + 1), QStringLiteral("none"));
     }
 
     void qemuBootAssetsAreAddedToArguments()
@@ -125,6 +127,10 @@ private slots:
         assets.systemDisk = QStringLiteral("C:/VM/macOS.qcow2");
         assets.installerIso = QStringLiteral("C:/VM/Install macOS.iso");
         const QStringList args = QemuBackend::buildArguments(config, QStringLiteral("whpx"), assets);
+        QVERIFY(args.contains(QStringLiteral("-display")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-display")) + 1), QStringLiteral("default"));
+        QVERIFY(args.contains(QStringLiteral("-vga")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-vga")) + 1), QStringLiteral("std"));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=C:/VM/OVMF_CODE.fd")));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
