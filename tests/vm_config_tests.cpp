@@ -130,6 +130,18 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")));
     }
 
+    void qemuBootAssetsRejectMissingFiles()
+    {
+        QemuBootAssets assets;
+        assets.ovmfCode = QStringLiteral("C:/missing/OVMF_CODE.fd");
+        assets.ovmfVars = QStringLiteral("C:/missing/OVMF_VARS.fd");
+        assets.openCoreDisk = QStringLiteral("C:/missing/OpenCore.raw");
+        assets.systemDisk = QStringLiteral("C:/missing/macOS.qcow2");
+        QString reason;
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("OVMF code")));
+    }
+
     void qemuBackendReportsMissingExecutable()
     {
         QemuBackend backend(QStringLiteral("Z:/not-a-real-qemu.exe"));
