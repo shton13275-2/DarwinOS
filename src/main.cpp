@@ -1,4 +1,5 @@
 #include "config_store.h"
+#include "virtualization_backend.h"
 
 #include <QApplication>
 #include <QDialog>
@@ -143,6 +144,8 @@ int main(int argc, char *argv[])
     layout->addWidget(status);
     layout->addWidget(startButton);
 
+    UnavailableBackend backend;
+
     QList<VmConfig> configs;
     QString loadError;
     if (!ConfigStore::loadAll(&configs, &loadError) &&
@@ -170,7 +173,8 @@ int main(int argc, char *argv[])
         startButton->setEnabled(hasSelection);
         if (hasSelection)
             status->setText(QStringLiteral("Configuration saved\\n") +
-                            configSummary(configs.at(index)));
+                            configSummary(configs.at(index)) +
+                            QStringLiteral("\\nBackend: ") + backend.displayName());
         else
             status->setText(QStringLiteral("No virtual machines configured."));
     };
@@ -267,10 +271,9 @@ int main(int argc, char *argv[])
         const int index = selectedIndex();
         if (index < 0)
             return;
+        const BackendResult result = backend.start(configs.at(index));
         QMessageBox::information(
-            &window, QStringLiteral("Virtualization unavailable"),
-            QStringLiteral("The configuration is saved, but no virtualization "
-                           "backend is connected yet. The VM has not been started."));
+            &window, QStringLiteral("Virtualization status"), result.message);
     });
 
     refresh();
