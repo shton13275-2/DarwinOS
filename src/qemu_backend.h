@@ -27,7 +27,6 @@ public:
  void startAsync(const VmConfig &, Completion) override;
  void stopAsync(const QString &, Completion) override;
  void setAccelerator(const QString &);
- void setBootAssets(const QemuBootAssets &);
  static QStringList buildArguments(const VmConfig &, const QString &);
  static QStringList buildArguments(const VmConfig &, const QString &, const QemuBootAssets &);
 private:
@@ -39,7 +38,6 @@ private:
  void remove(const QString &,Session *);
  void send(Session *,const QByteArray &);
  QString m_executable,m_accelerator=QStringLiteral("tcg");
- QemuBootAssets m_bootAssets;
  QHash<QString,Session*> m_sessions;
  QHash<QString,VmRuntimeState> m_final;
 };
