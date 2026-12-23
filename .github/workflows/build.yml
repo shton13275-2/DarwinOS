@@ -49,8 +49,8 @@ jobs:
               Get-Content $testLog
             }
 
-            Write-Host "---- Direct test executable (QtTest text logger) ----"
-            & ".\build\Release\VmConfigTests.exe" -o -,txt -v2
+            Write-Host "---- Direct test executable (default QtTest logger) ----"
+            & ".\build\Release\VmConfigTests.exe" -v2 2>&1 | ForEach-Object { Write-Host $_ }
             $testExitCode = $LASTEXITCODE
             Write-Host "Direct test exit code: $testExitCode"
             exit $ctestExitCode
