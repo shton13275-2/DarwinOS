@@ -100,6 +100,9 @@ public:
         addFilePicker(QStringLiteral("macOS system disk (qcow2)"), config.systemDiskPath,
                       QStringLiteral("QCOW2 images (*.qcow2);;All files (*)"),
                       &systemDiskEdit);
+        addFilePicker(QStringLiteral("macOS installer ISO (optional)"), config.installerIsoPath,
+                      QStringLiteral("ISO images (*.iso);;All files (*)"),
+                      &installerIsoEdit);
 
         auto *prepareButton = new QPushButton(QStringLiteral("Prepare storage"), this);
         auto *prepareHint = new QLabel(
@@ -151,7 +154,7 @@ public:
             const QPointer<VmSettingsDialog> guardedThis(this);
             provisioner->createSystemDiskAsync(
                 qemuImg, diskPath, diskSpin->value(),
-                [guardedThis, provisioner, prepareButton, diskPath](bool success,
+                [guardedThis, provisioner, prepareButton, diskPath, varsPath](bool success,
                                                                      const QString &message) {
                     provisioner->deleteLater();
                     if (!guardedThis)
@@ -159,6 +162,8 @@ public:
                     prepareButton->setEnabled(true);
                     prepareButton->setText(QStringLiteral("Prepare storage"));
                     if (!success) {
+                        QFile::remove(varsPath);
+                        guardedThis->ovmfVarsEdit->clear();
                         QMessageBox::warning(guardedThis,
                                              QStringLiteral("Storage preparation failed"),
                                              message);
@@ -197,6 +202,7 @@ public:
         result.ovmfVarsPath = ovmfVarsEdit->text().trimmed();
         result.openCoreDiskPath = openCoreDiskEdit->text().trimmed();
         result.systemDiskPath = systemDiskEdit->text().trimmed();
+        result.installerIsoPath = installerIsoEdit->text().trimmed();
         return result;
     }
 
@@ -210,6 +216,7 @@ private:
     QLineEdit *ovmfVarsEdit = nullptr;
     QLineEdit *openCoreDiskEdit = nullptr;
     QLineEdit *systemDiskEdit = nullptr;
+    QLineEdit *installerIsoEdit = nullptr;
 };
 
 QString configSummary(const VmConfig &config)
@@ -222,7 +229,10 @@ QString configSummary(const VmConfig &config)
         + (config.ovmfCodePath.isEmpty() || config.ovmfVarsPath.isEmpty()
            || config.openCoreDiskPath.isEmpty() || config.systemDiskPath.isEmpty()
                ? QStringLiteral("\nUEFI boot assets: not configured")
-               : QStringLiteral("\nUEFI boot assets: configured"));
+               : QStringLiteral("\nUEFI boot assets: configured"))
+        + (config.installerIsoPath.isEmpty()
+               ? QStringLiteral("\nInstaller ISO: not selected")
+               : QStringLiteral("\nInstaller ISO: selected"));
 }
 }
 
