@@ -1,6 +1,6 @@
 # DarwinOS Lite
 
-DarwinOS Lite は、対応した環境での macOS 利用を将来的に調査する、軽量ランチャー／仮想マシン管理基盤の試作です。現在は Windows 向け Qt 6 アプリとして開発しています。
+DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS ゲストの起動を目指す軽量ランチャー／仮想マシン管理基盤の試作です。現在は Windows 向け Qt 6 アプリとして開発しています。
 
 **現時点で macOS や仮想マシンの実行はできません。** 仮想化バックエンドの共通インターフェースと、未対応環境を明示する安全な仮バックエンドまでを実装しています。
 
@@ -12,6 +12,7 @@ DarwinOS Lite は、対応した環境での macOS 利用を将来的に調査�
 - 旧単一 VM 設定から複数 VM 形式への自動移行
 - 仮想化バックエンド共通インターフェース
 - ホスト OS・CPU アーキテクチャ・Windows から利用可能な CPU 仮想化機能の診断表示
+- PATH 上の QEMU 実行ファイル・バージョン・QEMU ビルド内の WHPX 対応状況の診断
 - 未対応バックエンドでは Start/Stop を失敗として返し、起動したと誤表示しない
 - Qt Test / CTest による自動テスト
 - GitHub Actions による Windows ビルド・テスト
@@ -35,18 +36,18 @@ ctest --test-dir build -C Release --output-on-failure
 | 旧設定の移行 | 実装済み |
 | バックエンド共通インターフェース | 実装済み |
 | ホスト環境の基本診断 | 実装済み |
+| QEMU 実行ファイル・バージョン・ビルド内 WHPX 対応検出 | 実装中（CI待ち） |
+| Windows WHPX オプション機能の有効状態検出 | 未実装 |
 | 実際の仮想化バックエンド | 未実装 |
 | VM の実起動・停止 | 未実装 |
 | macOS の起動 | 未実装 |
-| 最新変更の CI 検証 | 実行待ち／確認中 |
 
-詳しい計画は docs/roadmap.md を参照してください。
+詳しい計画は docs/roadmap.md と docs/backend-selection.md を参照してください。
 
 ## 制約
 
-- macOS の仮想化は Apple のライセンス条件と対応環境に従います。
-- 一般的な Windows PC で macOS が動作するとは限りません。
-- Apple の起動保護、署名、Secure Boot、ライセンス制限の回避は目的に含めません。
+- WHPX の有効状態と、QEMU バイナリが WHPX 対応であることは別々に確認する必要があります。
+- QEMU + WHPX が使えても、macOS の特定バージョンや仮想ハードウェア構成の起動成功を保証しません。
 - CI の成功は実機動作や macOS 起動を保証しません。
 
 ## リポジトリ
