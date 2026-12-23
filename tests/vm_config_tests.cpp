@@ -91,6 +91,9 @@ private slots:
         QVERIFY(!error.isEmpty());
 
         config = VmConfig{};
+        config.id.clear();
+        QVERIFY(!config.isValid(&error));
+        config = VmConfig{};
         config.cpuCores = 0;
         QVERIFY(!config.isValid(&error));
         config = VmConfig{};
@@ -194,6 +197,38 @@ private slots:
         QString error;
         QVERIFY(!ConfigStore::save(invalid, &error));
         QVERIFY(!error.isEmpty());
+
+        invalid = VmConfig{};
+        invalid.id.clear();
+        QVERIFY(!ConfigStore::save(invalid, &error));
+        QVERIFY(!error.isEmpty());
+    }
+
+    void rejectsMissingIdInCurrentCollection()
+    {
+        const QString path = ConfigStore::filePath();
+        QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+
+        QJsonObject vm;
+        vm.insert(QStringLiteral("schemaVersion"), 1);
+        vm.insert(QStringLiteral("name"), QStringLiteral("Missing ID"));
+        vm.insert(QStringLiteral("cpuCores"), 2);
+        vm.insert(QStringLiteral("memoryMiB"), 4096);
+        vm.insert(QStringLiteral("diskGiB"), 64);
+        QJsonObject root;
+        root.insert(QStringLiteral("schemaVersion"), 2);
+        root.insert(QStringLiteral("vms"), QJsonArray{vm});
+
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QJsonDocument(root).toJson());
+        file.close();
+
+        QList<VmConfig> loaded;
+        QString error;
+        QVERIFY(!ConfigStore::loadAll(&loaded, &error));
+        QVERIFY(!error.isEmpty());
+        file.remove();
     }
 
     void unavailableBackendNeverClaimsToStart()
