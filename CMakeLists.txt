@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Test)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Concurrent Test)
 
 qt_standard_project_setup()
 
@@ -26,7 +26,7 @@ qt_add_executable(DarwinOSLite
     src/vm_lifecycle_controller.cpp
 )
 
-target_link_libraries(DarwinOSLite PRIVATE Qt6::Widgets)
+target_link_libraries(DarwinOSLite PRIVATE Qt6::Widgets Qt6::Concurrent)
 
 set_target_properties(DarwinOSLite PROPERTIES
     WIN32_EXECUTABLE TRUE
