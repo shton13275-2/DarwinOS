@@ -361,6 +361,15 @@ int main(int argc, char *argv[])
     std::fflush(stderr);
 
     VmConfigTests tests;
+    const QMetaObject *meta = tests.metaObject();
+    std::fprintf(stderr, "[VmConfigTests] class=%s methods=%d offset=%d\\n",
+                 meta->className(), meta->methodCount(), meta->methodOffset());
+    for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
+        const QByteArray method = meta->method(i).methodSignature();
+        std::fprintf(stderr, "[VmConfigTests] slot=%s\\n", method.constData());
+    }
+    std::fflush(stderr);
+
     const int result = QTest::qExec(&tests, argc, argv);
 
     std::fprintf(stderr, "[VmConfigTests] QTest::qExec returned %d\\n", result);
