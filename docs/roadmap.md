@@ -48,6 +48,7 @@
 - [x] Implement QEMU process and QMP lifecycle integration (process-level only; guest boot is not yet supported).
 - [x] Add OVMF / OpenCore / system disk boot asset configuration and QEMU argument generation.
 - [x] Add optional read-only macOS installer ISO CD-ROM attachment and persist its path.
+- [x] Add guided per-VM preparation of writable OVMF variables and a sparse qcow2 system disk.
 - [ ] Determine a modern macOS-compatible SMC strategy; compare upstream QEMU `isa-applesmc` behavior with OpenCore-side VirtualSMC and verify against the selected guest release.
 - [ ] Record the target Intel CPU generation and QEMU version, then validate a stable guest CPU model/feature profile for WHPX and TCG.
 - [ ] Verify OpenCore actually boots on the target host and reaches its picker.
