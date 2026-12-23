@@ -12,13 +12,20 @@
 
 namespace
 {
-bool parseVm(const QJsonObject &object, VmConfig *config, QString *error)
+bool parseVm(const QJsonObject &object, VmConfig *config, QString *error,
+             bool allowLegacyMissingId = false)
 {
     VmConfig loaded;
     loaded.schemaVersion = object.value(QStringLiteral("schemaVersion")).toInt(-1);
-    loaded.id = object.value(QStringLiteral("id")).toString();
-    if (loaded.id.isEmpty())
+    loaded.id = object.value(QStringLiteral("id")).toString().trimmed();
+    if (loaded.id.isEmpty()) {
+        if (!allowLegacyMissingId) {
+            if (error)
+                *error = QStringLiteral("VM ID is missing.");
+            return false;
+        }
         loaded.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    }
     loaded.name = object.value(QStringLiteral("name")).toString();
     loaded.cpuCores = object.value(QStringLiteral("cpuCores")).toInt(-1);
     loaded.memoryMiB = object.value(QStringLiteral("memoryMiB")).toInt(-1);
@@ -38,7 +45,7 @@ QJsonObject toJson(const VmConfig &config)
 {
     QJsonObject object;
     object.insert(QStringLiteral("schemaVersion"), config.schemaVersion);
-    object.insert(QStringLiteral("id"), config.id);
+    object.insert(QStringLiteral("id"), config.id.trimmed());
     object.insert(QStringLiteral("name"), config.name.trimmed());
     object.insert(QStringLiteral("cpuCores"), config.cpuCores);
     object.insert(QStringLiteral("memoryMiB"), config.memoryMiB);
@@ -85,15 +92,17 @@ bool ConfigStore::loadAll(QList<VmConfig> *configs, QString *error)
     const QJsonObject root = document.object();
     QList<VmConfig> loaded;
 
-    // Version 1 stored one VM directly at the JSON root. Import it without
-    // discarding its settings, then persist it in the version 2 collection.
+    // Version 1 stored one VM directly at the JSON root and could lack an ID.
+    // Generate an ID only during this explicit legacy migration.
     if (root.contains(QStringLiteral("name"))) {
         VmConfig legacy;
-        if (!parseVm(root, &legacy, error))
+        if (!parseVm(root, &legacy, error, true))
             return false;
         loaded.append(legacy);
+        if (!saveAll(loaded, error))
+            return false;
         *configs = loaded;
-        return saveAll(loaded, error);
+        return true;
     }
 
     if (root.value(QStringLiteral("schemaVersion")).toInt(-1) != 2 ||
@@ -143,13 +152,14 @@ bool ConfigStore::saveAll(const QList<VmConfig> &configs, QString *error)
                 *error = validationError;
             return false;
         }
+        const QString normalizedId = config.id.trimmed();
         const QString normalizedName = config.name.trimmed().toCaseFolded();
-        if (ids.contains(config.id) || names.contains(normalizedName)) {
+        if (ids.contains(normalizedId) || names.contains(normalizedName)) {
             if (error)
                 *error = QStringLiteral("VM IDs and names must be unique.");
             return false;
         }
-        ids.insert(config.id);
+        ids.insert(normalizedId);
         names.insert(normalizedName);
     }
 
@@ -169,13 +179,21 @@ bool ConfigStore::saveAll(const QList<VmConfig> &configs, QString *error)
     root.insert(QStringLiteral("schemaVersion"), 2);
     root.insert(QStringLiteral("vms"), array);
 
+    const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Indented);
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
         if (error)
             *error = file.errorString();
         return false;
     }
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    if (file.write(payload) != payload.size()) {
+        if (error)
+            *error = file.errorString().isEmpty()
+                ? QStringLiteral("Could not write the complete VM configuration.")
+                : file.errorString();
+        file.cancelWriting();
+        return false;
+    }
     if (!file.commit()) {
         if (error)
             *error = file.errorString();
