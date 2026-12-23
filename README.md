@@ -66,7 +66,7 @@
 
 まずは次のように、画面・設定データ・仮想化処理を分離します。
 
-\`\`\`text
+```text
 DarwinOS Lite
 ├── Launcher UI
 │   ├── VM 一覧・状態表示
@@ -89,7 +89,7 @@ DarwinOS Lite
     ├── VM の状態取得
     ├── VM の起動
     └── VM の停止
-\`\`\`
+```
 
 ### 設計上のルール
 
@@ -186,10 +186,10 @@ DarwinOS Lite
 - CMake 3.21 以上
 - Qt 6 Widgets
 
-\`\`\`sh
+```sh
 cmake -S . -B build
 cmake --build build --config Release
-\`\`\`
+```
 
 ---
 
@@ -219,7 +219,7 @@ PC が使えない間は、GitHub 上で進められる作業を優先します�
 
 ## 8. リポジトリ構成
 
-\`\`\`text
+```text
 DarwinOS/
 ├── .github/
 │   └── workflows/
@@ -231,7 +231,7 @@ DarwinOS/
 ├── .gitignore
 ├── CMakeLists.txt
 └── README.md
-\`\`\`
+```
 
 今後、設定モデルや仮想化バックエンドを追加する際に、責務ごとにソースファイルを分割します。
 
