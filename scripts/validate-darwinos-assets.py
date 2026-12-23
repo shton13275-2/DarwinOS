@@ -42,8 +42,15 @@ def validate_efi(root, report):
         return
     add_check(report, "opencore-config-plist", "passed", "config.plist parsed successfully")
 
-    drivers = config.get("UEFI", {}).get("Drivers", [])
-    if not isinstance(drivers, list):
+    uefi = config.get("UEFI", {})
+    if not isinstance(uefi, dict):
+        add_check(report, "opencore-drivers", "failed", "UEFI must be a dictionary")
+        drivers = None
+    else:
+        drivers = uefi.get("Drivers", [])
+    if drivers is None:
+        pass
+    elif not isinstance(drivers, list):
         add_check(report, "opencore-drivers", "failed", "UEFI -> Drivers must be an array")
     else:
         missing_drivers = []
@@ -71,8 +78,15 @@ def validate_efi(root, report):
         else:
             add_check(report, "opencore-drivers", "passed", f"{len(drivers)} configured driver entries checked")
 
-    entries = config.get("Kernel", {}).get("Add", [])
-    if not isinstance(entries, list):
+    kernel = config.get("Kernel", {})
+    if not isinstance(kernel, dict):
+        add_check(report, "opencore-kexts", "failed", "Kernel must be a dictionary")
+        entries = None
+    else:
+        entries = kernel.get("Add", [])
+    if entries is None:
+        pass
+    elif not isinstance(entries, list):
         add_check(report, "opencore-kexts", "failed", "Kernel -> Add must be an array")
     else:
         missing_kexts = []
