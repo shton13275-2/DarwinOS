@@ -36,7 +36,7 @@
 - [x] Connect runtime state and timestamped logs to the Start/Stop UI controls.
 - [x] Add fake-backend tests for successful start/stop and duplicate start prevention.
 - [x] Add fake-backend tests for backend failures, backend-confirmed restart eligibility, and stale completions.
-- [x] Verify the updated Windows build and test suite in CI.
+- [ ] Verify the updated Windows build and test suite in CI.
 
 ## Milestone 0.6 — Real backend integration
 - [ ] Confirm a supported host OS and hardware environment.
