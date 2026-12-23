@@ -92,6 +92,7 @@ if (-not [string]::IsNullOrWhiteSpace($EfiSource)) {
             $efiValidationPassed = $true
         } catch { Write-Check "FAIL" "config.plist could not be parsed: $($_.Exception.Message)" }
         if ($ocvalidate) {
+            $efiValidationPassed = $false
             & $ocvalidate.Source $configPath
             if ($LASTEXITCODE -eq 0) { Write-Check "OK" "ocvalidate passed."; $efiValidationPassed = $true }
             else { Write-Check "FAIL" "ocvalidate returned exit code $LASTEXITCODE." }
