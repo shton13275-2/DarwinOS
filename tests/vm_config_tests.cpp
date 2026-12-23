@@ -743,6 +743,32 @@ private slots:
         QCOMPARE(parseWHPXFeatureState(QString()), WHPXFeatureState::Unknown);
     }
 
+    void whpxSelectionRequiresEveryHostCapability()
+    {
+        HostCapabilities host;
+        host.isWindows = true;
+        host.qemuAvailable = true;
+        host.qemuWHPXSupported = true;
+        host.virtualizationAvailableToWindows = true;
+        host.whpxFeatureState = WHPXFeatureState::Enabled;
+        QVERIFY(host.canUseWHPX());
+
+        host.virtualizationAvailableToWindows = false;
+        QVERIFY(!host.canUseWHPX());
+        host.virtualizationAvailableToWindows = true;
+        host.whpxFeatureState = WHPXFeatureState::Disabled;
+        QVERIFY(!host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Enabled;
+        host.qemuWHPXSupported = false;
+        QVERIFY(!host.canUseWHPX());
+        host.qemuWHPXSupported = true;
+        host.qemuAvailable = false;
+        QVERIFY(!host.canUseWHPX());
+        host.qemuAvailable = true;
+        host.isWindows = false;
+        QVERIFY(!host.canUseWHPX());
+    }
+
     void hostCapabilitySummaryReportsIndependentWHPXSignals()
     {
         HostCapabilities host;
