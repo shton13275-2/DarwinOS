@@ -113,6 +113,23 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("stdio")));
     }
 
+    void qemuBootAssetsAreAddedToArguments()
+    {
+        VmConfig config;
+        QemuBootAssets assets;
+        assets.ovmfCode = QStringLiteral("C:/VM/OVMF_CODE.fd");
+        assets.ovmfVars = QStringLiteral("C:/VM/OVMF_VARS.fd");
+        assets.openCoreDisk = QStringLiteral("C:/VM/OpenCore.raw");
+        assets.systemDisk = QStringLiteral("C:/VM/macOS.qcow2");
+        const QStringList args = QemuBackend::buildArguments(config, QStringLiteral("whpx"), assets);
+        QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,readonly=on,file=C:/VM/OVMF_CODE.fd")));
+        QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,file=C:/VM/OVMF_VARS.fd")));
+        QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
+        QVERIFY(args.contains(QStringLiteral("if=none,id=system,format=qcow2,file=C:/VM/macOS.qcow2")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.2,drive=opencore,bootindex=1")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")));
+    }
+
     void qemuBackendReportsMissingExecutable()
     {
         QemuBackend backend(QStringLiteral("Z:/not-a-real-qemu.exe"));
