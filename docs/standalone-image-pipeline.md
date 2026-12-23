@@ -6,7 +6,7 @@ The `Standalone Linux Image` workflow builds a Debian 13 (trixie) amd64 live ISO
 
 - Builds a hybrid ISO intended to support UEFI boot.
 - Includes a Linux kernel, systemd, NetworkManager, QEMU/KVM packages, OVMF, Qt 6 development/runtime packages, Xorg, and Openbox.
-- Checks that the ISO contains an x86-64 EFI fallback loader and an EFI boot catalog entry.
+- Runs `scripts/validate-standalone-iso.sh` to check the EFI El Torito entry, x86-64 EFI fallback loader, and SHA-256 checksum.
 - Publishes the ISO, boot catalog report, ISO file listing, and SHA-256 checksum as a short-lived Actions artifact.
 
 ## Run it
@@ -24,7 +24,7 @@ Open GitHub Actions, select **Standalone Linux Image**, and choose **Run workflo
 
 ## Next acceptance steps
 
-1. Run the workflow and fix any live-build or ISO validation errors.
+1. Run the workflow and fix any live-build or ISO validation errors. The structural checks are centralized in `scripts/validate-standalone-iso.sh`.
 2. Boot the generated ISO in QEMU with TCG and capture serial/console diagnostics.
 3. Add a reproducible DarwinOS application build and startup service to the image.
 4. Test UEFI boot, devices, and KVM on a separate test drive on the target PC.
