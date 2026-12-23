@@ -39,19 +39,19 @@
 - [x] Verify the updated Windows build and test suite in CI (Run #76).
 
 ## Milestone 0.6 — Real backend integration
-- [x] Research candidate backends and document host/guest and licensing constraints in [backend-selection.md](backend-selection.md).
-- [ ] Confirm a supported host OS and hardware environment.
-- [ ] Select an existing virtualization backend suitable for that host.
+- [x] Research candidate backends and document the Windows/macOS target in [backend-selection.md](backend-selection.md).
+- [x] Set initial host target to Windows 11 x86-64.
 - [x] Add initial host capability detection (OS, architecture, Windows-visible CPU virtualization capability).
-- [ ] Detect Windows optional-feature availability and add actionable setup errors.
-- [ ] Add VM boot media and storage configuration only when required by the selected backend.
-- [ ] Verify start, stop, and guest shutdown on a real host.
+- [x] Detect QEMU executable, version, and whether the QEMU build advertises WHPX support.
+- [ ] Detect Windows Hypervisor Platform optional-feature state and add actionable setup errors.
+- [ ] Confirm actual host CPU, Windows edition, RAM, and free storage.
+- [ ] Implement QEMU process and QMP lifecycle integration.
+- [ ] Verify macOS boot compatibility on the target host and selected QEMU machine configuration.
 
 ## Longer-term research
-- [ ] Evaluate platform constraints and Apple's licensing requirements.
 - [ ] Document hardware and host compatibility before attempting macOS integration.
 
 ## Non-goals
 - Reimplementing Apple's boot security or bypassing platform protections.
 - Claiming generic PC compatibility for macOS.
-- Building a new hypervisor before validating whether an existing supported backend is suitable.
+- Building a new hypervisor before validating whether an existing backend is suitable.
