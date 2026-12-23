@@ -2,6 +2,8 @@
 
 DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS ゲストの起動を目指す軽量ランチャー／仮想マシン管理基盤の試作です。現在は Windows 向け Qt 6 アプリとして開発しています。
 
+**最初の起動対象は macOS 26 Tahoe です。** macOS 27 以降への対応は、macOS 26 のインストーラー起動・インストール・初回起動を確認した後の段階とします。
+
 **現時点で macOS ゲストの起動成功は未確認です。** QEMU プロセスの起動・停止と QMP 管理に加え、OVMF ファームウェア、OpenCore ディスク、macOS 用仮想ディスク、任意のインストーラー ISO を接続する引数生成を実装しています。実際の OpenCore 起動・インストーラー表示・macOS インストールはまだ検証できていません。
 
 ## 現在の機能
@@ -46,16 +48,16 @@ ctest --test-dir build -C Release --output-on-failure
 | QEMU プロセス・QMP 実行基盤 | 実装済み（最小ヘッドレス構成） |
 | QEMU プロセスの起動・停止 | 実装済み |
 | UEFI / OpenCore / system disk / installer ISO の QEMU 接続 | 実装済み（引数生成・設定保存。実機未検証） |
-| OpenCore の実起動・macOS インストーラー表示 | 未検証 |
+| OpenCore の実起動・macOS 26 インストーラー表示 | 未検証 |
 | 仮想NIC / NAT のQEMU引数設定 | 実装済み（ゲスト側通信は未検証） |
-| macOS のインストール・初回起動 | 未検証 |
+| macOS 26 のインストール・初回起動 | 未検証 |
 
 詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/qemu-runtime.md を参照してください。
 
 ## 制約
 
 - WHPX の有効状態と、QEMU バイナリが WHPX 対応であることは別々に確認する必要があります。
-- QEMU + WHPX が使えても、macOS の特定バージョンや仮想ハードウェア構成の起動成功を保証しません。
+- QEMU + WHPX が使えても、macOS 26 の起動成功を保証しません。
 - CI の成功は実機動作や macOS 起動を保証しません。
 
 ## リポジトリ
