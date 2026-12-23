@@ -12,6 +12,53 @@ import time
 from pathlib import Path
 
 
+def qmp_read_message(sock: socket.socket, buffer: bytearray) -> dict:
+    """Read one newline-delimited QMP JSON message."""
+    while b"\n" not in buffer:
+        chunk = sock.recv(65536)
+        if not chunk:
+            raise ConnectionError("QMP socket closed before a complete response")
+        buffer.extend(chunk)
+    line, _, remainder = buffer.partition(b"\n")
+    buffer[:] = remainder
+    return json.loads(line)
+
+
+def qmp_command(sock: socket.socket, buffer: bytearray, execute: str, arguments: dict | None = None) -> dict:
+    request = {"execute": execute}
+    if arguments is not None:
+        request["arguments"] = arguments
+    sock.sendall((json.dumps(request) + "\r\n").encode())
+    while True:
+        response = qmp_read_message(sock, buffer)
+        if "return" in response:
+            return response
+        if "error" in response:
+            raise RuntimeError(f"QMP {execute} failed: {response['error']}")
+
+
+def capture_screenshot(qmp_socket: Path, screenshot: Path) -> str:
+    """Capture the VGA framebuffer through QMP, avoiding HMP terminal editing."""
+    deadline = time.monotonic() + 5
+    while not qmp_socket.exists() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        connection.settimeout(5)
+        connection.connect(str(qmp_socket))
+        buffer = bytearray()
+        greeting = qmp_read_message(connection, buffer)
+        if "QMP" not in greeting:
+            raise RuntimeError(f"Unexpected QMP greeting: {greeting}")
+        qmp_command(connection, buffer, "qmp_capabilities")
+        response = qmp_command(
+            connection,
+            buffer,
+            "human-monitor-command",
+            {"command-line": f"screendump {screenshot}"},
+        )
+        return json.dumps({"greeting": greeting, "screendump": response})
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--iso", required=True, type=Path)
@@ -34,7 +81,6 @@ def main() -> int:
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.serial_log.parent.mkdir(parents=True, exist_ok=True)
     args.screenshot.parent.mkdir(parents=True, exist_ok=True)
-
     result = {
         "iso": str(args.iso),
         "acceleration": "tcg",
@@ -45,7 +91,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="darwinos-ovmf-") as temp_dir:
         vars_copy = Path(temp_dir) / "OVMF_VARS.fd"
-        monitor_socket = Path(temp_dir) / "qemu-monitor.sock"
+        qmp_socket = Path(temp_dir) / "qemu-qmp.sock"
         shutil.copyfile(args.ovmf_vars, vars_copy)
         command = [
             qemu,
@@ -59,7 +105,7 @@ def main() -> int:
             "-boot", "order=d",
             "-display", "none",
             "-serial", f"file:{args.serial_log}",
-            "-monitor", f"unix:{monitor_socket},server=on,wait=off",
+            "-qmp", f"unix:{qmp_socket},server=on,wait=off",
             "-no-reboot",
             "-no-shutdown",
         ]
@@ -82,21 +128,9 @@ def main() -> int:
                     break
                 time.sleep(1)
         finally:
-            # Capture the firmware/GRUB screen before stopping QEMU. This helps
-            # distinguish a silent serial console from a genuine boot hang.
             try:
-                deadline = time.monotonic() + 5
-                while not monitor_socket.exists() and time.monotonic() < deadline:
-                    time.sleep(0.1)
-                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as monitor:
-                    monitor.settimeout(3)
-                    monitor.connect(str(monitor_socket))
-                    monitor.sendall(f"screendump {args.screenshot}\n".encode())
-                    try:
-                        result["monitor_response"] = monitor.recv(4096).decode("utf-8", errors="replace")
-                    except socket.timeout:
-                        result["monitor_response"] = "monitor response timed out"
-            except (OSError, socket.timeout) as error:
+                result["qmp_screenshot_response"] = capture_screenshot(qmp_socket, args.screenshot)
+            except (OSError, socket.timeout, ValueError, RuntimeError, ConnectionError) as error:
                 result["screenshot_error"] = str(error)
             result["screenshot_created"] = args.screenshot.is_file() and args.screenshot.stat().st_size > 0
             if process.poll() is None:
