@@ -47,7 +47,7 @@ if(BUILD_TESTING)
         src/vm_lifecycle_controller.cpp
     )
 
-    # Tests must retain a console subsystem so Qt Test output is visible in CI.
+    # Keep a console subsystem and force Qt Test's text logger in CI.
     set_target_properties(VmConfigTests PROPERTIES
         WIN32_EXECUTABLE FALSE
     )
@@ -59,5 +59,5 @@ if(BUILD_TESTING)
         Qt6::Test
     )
 
-    add_test(NAME VmConfigTests COMMAND VmConfigTests)
+    add_test(NAME VmConfigTests COMMAND VmConfigTests -o -,txt -v2)
 endif()
