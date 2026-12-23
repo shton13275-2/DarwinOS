@@ -46,6 +46,33 @@ class AssetValidatorTests(unittest.TestCase):
         self.assertTrue(all(item["status"] == "passed" for item in report["checks"]))
 
 
+    def test_standalone_config_plist_validation(self):
+        config_path = self.efi_root / "EFI" / "OC" / "config.plist"
+        report = {"checks": []}
+        config = validator.validate_config_file(config_path, report)
+        self.assertIsInstance(config, dict)
+        self.assertEqual(report["checks"][0]["name"], "opencore-config-plist")
+        self.assertEqual(report["checks"][0]["status"], "passed")
+
+    def test_standalone_config_plist_rejects_invalid_file(self):
+        invalid = self.root / "invalid.plist"
+        invalid.write_text("not a plist", encoding="utf-8")
+        report = {"checks": []}
+        self.assertIsNone(validator.validate_config_file(invalid, report))
+        self.assertEqual(report["checks"][0]["status"], "failed")
+
+    def test_standalone_config_runs_ocvalidate(self):
+        config_path = self.efi_root / "EFI" / "OC" / "config.plist"
+        result = __import__("subprocess").CompletedProcess(
+            args=["ocvalidate"], returncode=0, stdout="No issues found.", stderr=""
+        )
+        with mock.patch.object(validator.subprocess, "run", return_value=result) as run:
+            report = {"checks": []}
+            validator.validate_config_file(config_path, report, "ocvalidate")
+        run.assert_called_once()
+        schema = next(item for item in report["checks"] if item["name"] == "opencore-schema")
+        self.assertEqual(schema["status"], "passed")
+
     def test_ocvalidate_success_is_reported(self):
         result = __import__("subprocess").CompletedProcess(
             args=["ocvalidate"], returncode=0, stdout="No issues found.", stderr=""
