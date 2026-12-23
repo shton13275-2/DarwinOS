@@ -10,3 +10,10 @@ Important: this first milestone starts a minimal headless machine with no disk, 
 The QEMU backend can optionally receive four explicit boot assets: read-only OVMF code, writable OVMF variables, a raw OpenCore EFI disk image, and a writable qcow2 macOS system disk. When all four paths are supplied, the backend validates that each is an existing file before starting QEMU and attaches them as pflash plus two SATA disks. The OpenCore disk is first in boot order. With no boot assets configured, the original minimal headless QMP smoke-test mode remains unchanged.
 
 The OVMF variables file must be a per-VM writable copy, not the shared firmware template. This milestone does not download firmware, create disk images, install OpenCore, configure Apple-specific devices, or claim that macOS boots; those are separate setup and compatibility tasks.
+
+
+## Safe per-VM asset provisioning
+
+The asset provisioner can copy an OVMF variables template into a VM-specific writable file. It creates the parent directory, writes through a temporary file, and refuses to overwrite an existing VM variables file. Each VM must receive its own copy; do not point multiple VMs at one writable variables file.
+
+The provisioner can also invoke `qemu-img create -f qcow2` asynchronously to create a sparse system disk. The requested size is constrained to 16–4096 GiB. It creates the image under a temporary name and publishes it only after qemu-img succeeds, refusing to replace an existing destination. The application still needs to collect the firmware template, qemu-img path, VM directory, and disk size and persist the resulting per-VM paths before this provisioning flow can be exposed in the manager UI.
