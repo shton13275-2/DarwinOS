@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Validate supplied OpenCore EFI and macOS Recovery files without booting a guest."""
+
+import argparse
+import json
+import os
+import plistlib
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def add_check(report, name, status, detail):
+    report["checks"].append({"name": name, "status": status, "detail": detail})
+
+
+def safe_relative(value):
+    path = Path(value)
+    if path.is_absolute() or ".." in path.parts:
+        raise ValueError(f"unsafe relative path: {value}")
+    return path
+
+
+def validate_efi(root, report):
+    efi = root / "EFI"
+    oc = efi / "OC"
+    required = [efi / "BOOT" / "BOOTx64.efi", oc / "OpenCore.efi", oc / "config.plist"]
+    missing = [str(path.relative_to(root)) for path in required if not path.is_file() or path.stat().st_size == 0]
+    if missing:
+        add_check(report, "efi-required-files", "failed", "Missing or empty: " + ", ".join(missing))
+        return
+
+    add_check(report, "efi-required-files", "passed", "BOOTx64.efi, OpenCore.efi and config.plist exist and are non-empty")
+    try:
+        with (oc / "config.plist").open("rb") as stream:
+            config = plistlib.load(stream)
+    except Exception as error:
+        add_check(report, "opencore-config-plist", "failed", f"Could not parse config.plist: {error}")
+        return
+    if not isinstance(config, dict):
+        add_check(report, "opencore-config-plist", "failed", "config.plist root must be a dictionary")
+        return
+    add_check(report, "opencore-config-plist", "passed", "config.plist parsed successfully")
+
+    drivers = config.get("UEFI", {}).get("Drivers", [])
+    if not isinstance(drivers, list):
+        add_check(report, "opencore-drivers", "failed", "UEFI -> Drivers must be an array")
+    else:
+        missing_drivers = []
+        invalid_drivers = []
+        for item in drivers:
+            value = item.get("Path") if isinstance(item, dict) else item
+            if not isinstance(value, str) or not value.strip():
+                invalid_drivers.append(repr(item))
+                continue
+            try:
+                relative = safe_relative(value)
+            except ValueError:
+                invalid_drivers.append(value)
+                continue
+            target = oc / "Drivers" / relative
+            if not target.is_file() or target.stat().st_size == 0:
+                missing_drivers.append(value)
+        if invalid_drivers or missing_drivers:
+            details = []
+            if invalid_drivers:
+                details.append("invalid entries: " + ", ".join(invalid_drivers))
+            if missing_drivers:
+                details.append("missing/empty: " + ", ".join(missing_drivers))
+            add_check(report, "opencore-drivers", "failed", "; ".join(details))
+        else:
+            add_check(report, "opencore-drivers", "passed", f"{len(drivers)} configured driver entries checked")
+
+    entries = config.get("Kernel", {}).get("Add", [])
+    if not isinstance(entries, list):
+        add_check(report, "opencore-kexts", "failed", "Kernel -> Add must be an array")
+    else:
+        missing_kexts = []
+        invalid_kexts = []
+        checked = 0
+        for item in entries:
+            if not isinstance(item, dict):
+                invalid_kexts.append(repr(item))
+                continue
+            if item.get("Enabled") is False:
+                continue
+            bundle = item.get("BundlePath")
+            if not isinstance(bundle, str) or not bundle.strip():
+                invalid_kexts.append(repr(item.get("BundlePath")))
+                continue
+            try:
+                relative = safe_relative(bundle)
+            except ValueError:
+                invalid_kexts.append(bundle)
+                continue
+            checked += 1
+            target = oc / "Kexts" / relative
+            if not target.is_dir():
+                missing_kexts.append(bundle)
+        if invalid_kexts or missing_kexts:
+            details = []
+            if invalid_kexts:
+                details.append("invalid entries: " + ", ".join(invalid_kexts))
+            if missing_kexts:
+                details.append("missing directories: " + ", ".join(missing_kexts))
+            add_check(report, "opencore-kexts", "failed", "; ".join(details))
+        else:
+            add_check(report, "opencore-kexts", "passed", f"{checked} enabled kext bundle paths checked")
+
+
+def validate_recovery(root, report):
+    names = ("BaseSystem.dmg", "BaseSystem.chunklist")
+    missing = [name for name in names if not (root / name).is_file() or (root / name).stat().st_size == 0]
+    if missing:
+        add_check(report, "recovery-media", "failed", "Missing or empty: " + ", ".join(missing))
+    else:
+        sizes = {name: (root / name).stat().st_size for name in names}
+        add_check(report, "recovery-media", "passed", f"Both Recovery files exist and are non-empty; sizes={sizes}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--efi-root", help="Mounted EFI volume root containing EFI/BOOT and EFI/OC")
+    parser.add_argument("--recovery-root", help="Directory containing BaseSystem.dmg and BaseSystem.chunklist")
+    parser.add_argument("--require-efi", action="store_true", help="Fail if --efi-root is not supplied")
+    parser.add_argument("--require-recovery", action="store_true", help="Fail if --recovery-root is not supplied")
+    parser.add_argument("--report", default="darwinos-assets-report.json")
+    args = parser.parse_args()
+
+    report = {
+        "schemaVersion": 1,
+        "generatedAtUtc": datetime.now(timezone.utc).isoformat(),
+        "guestBootAttempted": False,
+        "checks": [],
+    }
+    for label, supplied, required in (
+        ("efi", args.efi_root, args.require_efi),
+        ("recovery", args.recovery_root, args.require_recovery),
+    ):
+        if not supplied:
+            status = "failed" if required else "skipped"
+            add_check(report, f"{label}-input", status, "Input directory was not supplied")
+            continue
+        root = Path(supplied).expanduser().resolve()
+        if not root.is_dir():
+            add_check(report, f"{label}-input", "failed", f"Directory does not exist: {root}")
+            continue
+        add_check(report, f"{label}-input", "passed", str(root))
+        if label == "efi":
+            validate_efi(root, report)
+        else:
+            validate_recovery(root, report)
+
+    report["overallStatus"] = "failed" if any(c["status"] == "failed" for c in report["checks"]) else "passed"
+    report_path = Path(args.report).expanduser().resolve()
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 1 if report["overallStatus"] == "failed" else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
