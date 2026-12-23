@@ -157,7 +157,7 @@ private slots:
         QCOMPARE(args.at(accelIndex + 1), QStringLiteral("whpx"));
         const int cpuIndex = args.indexOf(QStringLiteral("-cpu"));
         QVERIFY(cpuIndex >= 0);
-        QCOMPARE(args.at(cpuIndex + 1), QStringLiteral("max"));
+        QCOMPARE(args.at(cpuIndex + 1), QStringLiteral("Haswell-noTSX"));
         const int smpIndex = args.indexOf(QStringLiteral("-smp"));
         QVERIFY(smpIndex >= 0);
         QCOMPARE(args.at(smpIndex + 1),
