@@ -20,14 +20,12 @@ HostCapabilities HostCapabilities::detect()
 
 #ifdef Q_OS_WIN
     result.isWindows = true;
-    // Windows processor-feature identifiers: PF_VIRT_FIRMWARE_ENABLED and
-    // PF_HYPERVISOR_PRESENT. These checks intentionally report separate facts.
+    // PF_VIRT_FIRMWARE_ENABLED: virtualization is enabled in firmware and
+    // exposed to Windows. It can be false when another hypervisor owns the
+    // virtualization extensions, so it is not a definitive BIOS-setting test.
     constexpr DWORD virtualFirmwareEnabledFeature = 21;
-    constexpr DWORD hypervisorPresentFeature = 34;
-    result.firmwareVirtualizationEnabled =
+    result.virtualizationAvailableToWindows =
         IsProcessorFeaturePresent(virtualFirmwareEnabledFeature) != FALSE;
-    result.hypervisorPresent =
-        IsProcessorFeaturePresent(hypervisorPresentFeature) != FALSE;
 #endif
     return result;
 }
@@ -40,13 +38,11 @@ QString HostCapabilities::summary() const
         result += QStringLiteral("\nWindows-specific virtualization checks are unavailable.");
         return result;
     }
-    result += QStringLiteral("\nFirmware virtualization: %1")
-                  .arg(firmwareVirtualizationEnabled
-                           ? QStringLiteral("enabled")
+    result += QStringLiteral("\nCPU virtualization available to Windows: %1")
+                  .arg(virtualizationAvailableToWindows
+                           ? QStringLiteral("yes")
                            : QStringLiteral("not detected"));
-    result += QStringLiteral("\nHypervisor currently active: %1")
-                  .arg(hypervisorPresent ? QStringLiteral("yes") : QStringLiteral("no"));
     result += QStringLiteral(
-        "\nNote: this does not confirm that Windows Hypervisor Platform is installed.");
+        "\nThis check does not determine whether a hypervisor feature is installed.");
     return result;
 }
