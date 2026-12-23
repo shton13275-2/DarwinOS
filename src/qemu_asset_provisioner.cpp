@@ -96,7 +96,7 @@ void QemuAssetProvisioner::createSystemDiskAsync(const QString &qemuImgExecutabl
         + QUuid::createUuid().toString(QUuid::WithoutBraces);
     auto *process = new QProcess(this);
     auto completed = std::make_shared<bool>(false);
-    const auto finish = [process, completed, completion, temporaryPath]
+    const auto finish = [process, completed, completion, temporaryPath, destinationPath]
                         (bool success, const QString &message) {
         if (*completed)
             return;
@@ -112,9 +112,8 @@ void QemuAssetProvisioner::createSystemDiskAsync(const QString &qemuImgExecutabl
         // Publish only a fully-created disk, and never replace a file created
         // by another operation after our initial existence check.
         if (QFileInfo::exists(temporaryPath)
-            && !QFileInfo::exists(temporaryPath.left(temporaryPath.lastIndexOf(QStringLiteral(".creating-"))))
-            && QFile::rename(temporaryPath,
-                             temporaryPath.left(temporaryPath.lastIndexOf(QStringLiteral(".creating-"))))) {
+            && !QFileInfo::exists(destinationPath)
+            && QFile::rename(temporaryPath, destinationPath)) {
             if (completion)
                 completion(true, QStringLiteral("Sparse qcow2 system disk created."));
         } else {
