@@ -39,7 +39,8 @@ def validate_config_diagnostics(config, report):
         value = config.get(section)
         if value is None:
             malformed.append(section + " (missing)")
-        elif not isinstance(value, dict):
+            continue
+        if not isinstance(value, dict):
             malformed.append(section + " (must be a dictionary)")
             continue
         for child in children:
