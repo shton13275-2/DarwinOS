@@ -28,13 +28,17 @@ An optional installer ISO path is persisted per VM and attached as a read-only S
 
 When the full boot-asset set is configured, QEMU attaches an Intel E1000-compatible `e1000-82545em` virtual NIC to a user-mode network backend (`-netdev user`). This provides outbound NAT connectivity for recovery and installer workflows without requiring a host bridge or administrator-level network configuration. The no-assets headless QMP smoke-test mode remains unchanged and does not receive a virtual NIC. Actual macOS driver recognition, DHCP, DNS, and installer connectivity still require host-side verification; this configuration alone does not prove network access inside the guest.
 
+## Initial guest target: macOS 26 Tahoe
+
+The first supported-by-project target for boot validation is macOS 26 Tahoe. This is a development target, not a claim of compatibility: OpenCore picker visibility, installer boot, installation, and first boot remain unverified on the Windows host. Do not broaden version-specific compatibility work to macOS 27 until the macOS 26 path has been validated.
+
 ## Apple SMC and modern macOS compatibility
 
 DarwinOS deliberately does not add QEMU's `isa-applesmc` device. The upstream QEMU model has historically implemented only a limited part of the Apple SMC protocol. Recent macOS versions enumerate SMC keys during startup; reports show that an incomplete QEMU device can answer those requests with errors and trigger repeated guest-side retries and high CPU use. A newer QEMU patch series has proposed broader protocol support, but DarwinOS must not assume that an arbitrary installed QEMU build contains those changes.
 
 The baseline design is therefore **VirtualSMC provided by the user-supplied OpenCore environment, without a second QEMU SMC device**. VirtualSMC is an OpenCore kernel extension; its upstream project describes MMIO support for modern macOS and recommends Lilu for full functionality. The supplied EFI must include a compatible VirtualSMC setup and its required dependencies. DarwinOS does not download, bundle, or modify those third-party boot components. Do not add `-device isa-applesmc` alongside VirtualSMC as a fallback: two competing SMC providers can make it unclear which implementation macOS is using.
 
-This is a design decision, not a boot-compatibility claim. The exact OpenCore image, VirtualSMC/Lilu versions, and target macOS release still need host-side validation. If a future QEMU build has a complete, tested SMC implementation, it can be evaluated as a separate selectable backend rather than silently enabled by default.
+This is a design decision, not a boot-compatibility claim. The exact OpenCore image, VirtualSMC/Lilu versions, and macOS 26 Tahoe is the initial target release; its compatibility still needs host-side validation. If a future QEMU build has a complete, tested SMC implementation, it can be evaluated as a separate selectable backend rather than silently enabled by default.
 
 ## Target host CPU profile
 
