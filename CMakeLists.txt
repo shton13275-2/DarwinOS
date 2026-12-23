@@ -18,6 +18,8 @@ qt_add_executable(DarwinOSLite
     src/config_store.cpp
     src/virtualization_backend.h
     src/virtualization_backend.cpp
+    src/host_capabilities.h
+    src/host_capabilities.cpp
     src/runtime_state.h
     src/runtime_state.cpp
     src/vm_lifecycle_controller.h
@@ -41,6 +43,8 @@ if(BUILD_TESTING)
         src/config_store.cpp
         src/virtualization_backend.h
         src/virtualization_backend.cpp
+        src/host_capabilities.h
+        src/host_capabilities.cpp
         src/runtime_state.h
         src/runtime_state.cpp
         src/vm_lifecycle_controller.h
