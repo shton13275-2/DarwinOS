@@ -4,7 +4,7 @@
 - [x] Establish the public repository and project scope.
 - [x] Add a minimal Qt Widgets application.
 - [x] Add a Windows CI build.
-- [ ] Confirm the first CI run succeeds.
+- [x] Confirm the Windows CI build succeeds.
 - [ ] Refine layout and accessibility.
 
 ## Milestone 0.2 — Configuration model
@@ -12,7 +12,7 @@
 - [x] Validate configuration and show clear errors.
 - [x] Save and load one VM configuration.
 - [x] Add a settings dialog for VM name, CPU, memory, and disk size.
-- [ ] Add automated tests for configuration validation and persistence.
+- [x] Add automated tests for configuration validation and persistence.
 - [ ] Keep hypervisor integration behind an interface.
 
 ## Milestone 0.3 — VM management
