@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import plistlib
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,7 +22,7 @@ def safe_relative(value):
     return path
 
 
-def validate_efi(root, report):
+def validate_efi(root, report, ocvalidate=None):
     efi = root / "EFI"
     oc = efi / "OC"
     required = [efi / "BOOT" / "BOOTx64.efi", oc / "OpenCore.efi", oc / "config.plist"]
@@ -41,6 +42,26 @@ def validate_efi(root, report):
         add_check(report, "opencore-config-plist", "failed", "config.plist root must be a dictionary")
         return
     add_check(report, "opencore-config-plist", "passed", "config.plist parsed successfully")
+
+    if ocvalidate:
+        try:
+            result = subprocess.run(
+                [str(ocvalidate), str(oc / "config.plist")],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            output = "\\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
+            detail = output or f"ocvalidate exited with code {result.returncode}"
+            add_check(
+                report,
+                "opencore-schema",
+                "passed" if result.returncode == 0 else "failed",
+                detail,
+            )
+        except Exception as error:
+            add_check(report, "opencore-schema", "failed", f"Could not run ocvalidate: {error}")
 
     uefi = config.get("UEFI", {})
     if not isinstance(uefi, dict):
@@ -136,6 +157,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--efi-root", help="Mounted EFI volume root containing EFI/BOOT and EFI/OC")
     parser.add_argument("--recovery-root", help="Directory containing BaseSystem.dmg and BaseSystem.chunklist")
+    parser.add_argument("--ocvalidate", help="Path to the matching OpenCore release ocvalidate executable")
     parser.add_argument("--require-efi", action="store_true", help="Fail if --efi-root is not supplied")
     parser.add_argument("--require-recovery", action="store_true", help="Fail if --recovery-root is not supplied")
     parser.add_argument("--report", default="darwinos-assets-report.json")
@@ -161,7 +183,7 @@ def main():
             continue
         add_check(report, f"{label}-input", "passed", str(root))
         if label == "efi":
-            validate_efi(root, report)
+            validate_efi(root, report, args.ocvalidate)
         else:
             validate_recovery(root, report)
 
