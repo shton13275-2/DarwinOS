@@ -1,39 +1,259 @@
 # DarwinOS Lite
 
-A lightweight launcher prototype and experimental platform for managing a macOS virtual machine in environments where virtualization is supported and permitted.
+**DarwinOS Lite** は、macOS を起動・管理するための軽量なランチャー／仮想マシン管理基盤を段階的に研究・開発するプロジェクトです。
 
-> **Status:** Early prototype. This project does not currently boot or run macOS. The first milestone is a small Windows launcher UI; virtualization integration will be evaluated separately and must respect Apple's software license and supported-host requirements.
+現在は Windows 上で動作する Qt 6 製ランチャーの初期試作段階です。最終的な構想は、macOS を利用できる正規かつ対応した環境で、起動・実行を簡単に管理できる独立した軽量環境を目指すことです。ただし、一般的な PC で macOS が動作することを保証するものではありません。
 
-## Current goals
+> [!IMPORTANT]
+> **現在のアプリは macOS を起動できません。** 仮想マシンの設定・起動機能もまだ実装されていません。現時点で完成しているのは、ランチャーの最小 UI と Windows 向け CI ビルド環境です。
 
-- Build a minimal launcher UI with Qt 6.
-- Display virtual-machine configuration and runtime status.
-- Keep the launcher independent from any specific hypervisor at first.
-- Add CI so changes can be compiled without a local development PC.
+---
 
-## Project structure
+## 1. プロジェクトの目標
 
-```
-DarwinOS/
-├── .github/workflows/ build.yml
-├── docs/roadmap.md
-├── src/main.cpp
-└── CMakeLists.txt
-```
+### 最終目標
 
-## Build
+- macOS を利用できる、軽量で分かりやすい起動・管理環境を作る。
+- 利用者が複雑な操作をしなくても、対応する仮想マシン環境を管理・起動できるようにする。
+- 将来的に、ランチャーだけでなく独立した起動環境として成立する可能性も調査する。
+- 実現可能性を確認しながら、小さく動くものを積み上げる。
 
-Requirements: CMake 3.21+, a C++17 compiler, and Qt 6 Widgets.
+### 開発方針
 
-```sh
+1. **まず簡単に動くものを作る。** 最初から独自カーネルやハイパーバイザーを作らない。
+2. **ランチャーを先に完成させる。** 設定、状態表示、起動・停止の UI と内部構造を整える。
+3. **仮想化機能は分離する。** 特定の仮想化ソフトに UI や設定形式を依存させすぎない。
+4. **実機で検証する。** CI でビルドできることと、実際に動作することを区別する。
+5. **制約を隠さない。** Apple のライセンス、対応ハードウェア、OS のセキュリティ要件を確認して進める。
+
+---
+
+## 2. 現在できていること
+
+### 実装済み
+
+- [x] GitHub の公開リポジトリを作成
+- [x] CMake による C++17 プロジェクトの土台を作成
+- [x] Qt 6 Widgets を使った Windows 向けランチャーの最小 UI
+- [x] アプリ名、タイトル、説明、仮想マシン状態の表示
+- [x] START ボタン（未設定であることを案内する段階）
+- [x] Settings ボタン（未実装であることを案内する段階）
+- [x] GitHub Actions による Windows ビルド CI
+- [x] README と開発ロードマップの整備
+
+### CI の確認状況
+
+- Windows Build ワークフローを GitHub Actions に設定済み
+- 2026-12-23 時点で、確認した直近の Windows ビルドは **2 回とも成功**
+- CI の成功はコンパイル確認であり、実機での UI 動作や macOS の起動成功を意味しない
+
+### まだできていないこと
+
+- [ ] 仮想マシンの作成・編集・削除
+- [ ] VM 設定の保存と読み込み
+- [ ] CPU・メモリ・仮想ディスク容量の設定
+- [ ] VM の状態管理
+- [ ] 仮想化バックエンドの検出
+- [ ] 仮想マシンの実際の起動・停止
+- [ ] macOS の起動
+- [ ] 独立した起動環境の作成
+
+---
+
+## 3. 全体設計
+
+### 現段階の構成イメージ
+
+まずは次のように、画面・設定データ・仮想化処理を分離します。
+
+\`\`\`text
+DarwinOS Lite
+├── Launcher UI
+│   ├── VM 一覧・状態表示
+│   ├── Start / Stop
+│   └── Settings
+│
+├── VM Configuration
+│   ├── VM 名
+│   ├── CPU コア数
+│   ├── メモリ容量
+│   └── 仮想ディスク容量
+│
+├── Configuration Storage
+│   ├── 設定の読み込み
+│   ├── 設定の保存
+│   └── 設定の検証・バージョン管理
+│
+└── Virtualization Backend (将来)
+    ├── 対応環境の検出
+    ├── VM の状態取得
+    ├── VM の起動
+    └── VM の停止
+\`\`\`
+
+### 設計上のルール
+
+- UI から仮想化ソフトを直接操作するコードを増やさず、バックエンド層を介す。
+- VM 設定はバージョン付きのデータ形式で保存し、将来の変更に備える。
+- 未対応の機能は、動作しているように見せず「未対応」と明示する。
+- 起動要求を受けても、対応するバックエンドがない場合は起動成功と表示しない。
+- まず既存の対応済み仮想化基盤を調査し、独自ハイパーバイザーの開発は後回しにする。
+
+### 将来の VM 設定項目（予定）
+
+| 項目 | 内容 |
+|---|---|
+| VM 名 | 利用者が設定する名前 |
+| CPU | VM に割り当てるコア数 |
+| メモリ | VM に割り当てるメモリ容量 |
+| 仮想ディスク | 仮想ディスクの容量 |
+| バックエンド | 対応する仮想化方式 |
+| 状態 | 未設定・停止中・起動中・エラーなど |
+
+これらは今後の設計予定であり、現時点では設定画面も保存機能も実装されていません。
+
+---
+
+## 4. これからやること
+
+### Phase 1 — ランチャーの基礎完成
+
+- [x] Qt 6 のウィンドウを表示
+- [x] 基本レイアウトを作成
+- [x] Windows CI のビルド確認
+- [ ] VM 情報を表示する領域を整理
+- [ ] ボタンと状態表示の有効・無効を状態に連動させる
+- [ ] エラー表示を分かりやすくする
+
+### Phase 2 — VM 設定機能
+
+**次に取り組む段階です。**
+
+- [ ] VM 設定データの構造を定義
+- [ ] 設定ファイルの形式とバージョンを決定
+- [ ] 設定の保存・読み込み
+- [ ] VM 名、CPU、メモリ、ディスク容量の編集画面
+- [ ] 入力値の検証とエラー表示
+- [ ] 設定が存在する場合に「設定済み」と表示
+
+### Phase 3 — VM 管理機能
+
+- [ ] VM の状態を管理する仕組み
+- [ ] 起動・停止要求の共通インターフェース
+- [ ] 仮想化バックエンドの対応状況を調べる
+- [ ] 利用環境で使用可能なバックエンドを検出
+- [ ] 対応が確認できた環境に限って起動・停止を実装
+- [ ] 起動失敗時のログとエラー表示
+
+### Phase 4 — macOS 仮想化の実現可能性調査
+
+- [ ] Apple のライセンス条件を確認
+- [ ] macOS 仮想化が認められるホスト環境を確認
+- [ ] 対応するハードウェア・ソフトウェア要件を整理
+- [ ] 利用可能な仮想化基盤を比較
+- [ ] 条件を満たす環境で小規模な起動検証を行う
+- [ ] 検証結果に基づき DarwinOS Lite との接続方法を決める
+
+### Phase 5 — 独立した軽量起動環境の研究
+
+これは長期的な研究段階です。ランチャー完成後に、実現性を確認してから着手します。
+
+- [ ] 独立起動環境に必要な構成を調査
+- [ ] UEFI 起動やデバイス対応などの基礎を調査
+- [ ] 既存の仮想化・起動技術を利用できるか検討
+- [ ] macOS と共存できる、ライセンスおよび技術要件に適合した方式を調査
+- [ ] 実現可能な範囲を定義して試作
+
+---
+
+## 5. 開発環境・技術
+
+| 分類 | 現在の方針 |
+|---|---|
+| 言語 | C++17 |
+| UI | Qt 6 Widgets |
+| ビルド | CMake 3.21 以上 |
+| CI | GitHub Actions |
+| 最初の対象 | Windows 向けランチャー |
+| 設定保存 | JSON などのバージョン管理可能な形式を予定 |
+| 仮想化 | 未選定。対応条件を調査してから決定 |
+
+### ローカルビルド
+
+必要なもの：
+
+- C++17 対応コンパイラ
+- CMake 3.21 以上
+- Qt 6 Widgets
+
+\`\`\`sh
 cmake -S . -B build
 cmake --build build --config Release
-```
+\`\`\`
 
-## Scope and limitations
+---
 
-DarwinOS Lite starts as a launcher and VM-management experiment, not a replacement for Apple's boot chain, XNU, or macOS. Actual macOS virtualization depends on Apple's licensing terms and compatible Apple hardware/software. No compatibility bypasses are part of this project.
+## 6. PC が手元にない期間の開発
 
-## Contributing
+PC が使えない間は、GitHub 上で進められる作業を優先します。
 
-Issues and pull requests are welcome. Please keep changes focused on the current milestone and document platform-specific assumptions.
+- ソースコードや設計ファイルの作成・更新
+- README とロードマップの更新
+- GitHub Actions による Windows ビルド確認
+- コードレビューとビルドエラーの修正
+
+ただし、CI だけでは実機での操作感、仮想化機能、macOS の起動を検証できません。PC が使えるようになった段階で、実機テストを行います。
+
+---
+
+## 7. 対象外・注意事項
+
+- DarwinOS Lite は Apple 製 OS の代替品ではありません。
+- DarwinOS Lite 自体が macOS や XNU を実装しているわけではありません。
+- 一般的な Windows PC で macOS が動作するとは限りません。
+- macOS の仮想化は Apple のライセンス条件と対応環境に従う必要があります。
+- Apple の起動保護、署名、Secure Boot、ライセンス制限を回避することはプロジェクトの目的に含めません。
+- 独自カーネルや独自ハイパーバイザーを作ることは、現時点の最優先事項ではありません。
+
+---
+
+## 8. リポジトリ構成
+
+\`\`\`text
+DarwinOS/
+├── .github/
+│   └── workflows/
+│       └── build.yml
+├── docs/
+│   └── roadmap.md
+├── src/
+│   └── main.cpp
+├── .gitignore
+├── CMakeLists.txt
+└── README.md
+\`\`\`
+
+今後、設定モデルや仮想化バックエンドを追加する際に、責務ごとにソースファイルを分割します。
+
+---
+
+## 9. 開発の優先順位
+
+| 優先度 | 作業 | 理由 |
+|---|---|---|
+| 1 | VM 設定モデルと保存機能 | 後続機能の基礎になる |
+| 2 | 設定画面と VM 状態表示 | ランチャーを実用的にする |
+| 3 | 仮想化バックエンドの調査・接続 | 実際の VM 管理に必要 |
+| 4 | 対応環境で macOS 起動を検証 | 最終目標への技術検証 |
+| 5 | 独立した軽量起動環境の研究 | 長期目標。実現性を見ながら進める |
+
+**直近の次の作業：Phase 2 の VM 設定モデルと設定ファイルの保存・読み込みを実装すること。**
+
+---
+
+## 10. プロジェクト情報
+
+- Repository: https://github.com/shton13275-2/DarwinOS
+- Actions: https://github.com/shton13275-2/DarwinOS/actions
+- 現在の段階: ランチャー初期試作
+- 現在のバージョン表記: 0.1.0
