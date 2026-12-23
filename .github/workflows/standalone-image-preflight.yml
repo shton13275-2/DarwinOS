@@ -38,6 +38,9 @@ jobs:
       - name: Validate shell syntax
         run: bash -n scripts/validate-standalone-iso.sh
 
+      - name: Validate Python smoke-test syntax
+        run: python3 -m py_compile tests/qemu-uefi-boot-smoke.py
+
       - name: Run ShellCheck
         run: shellcheck --severity=style scripts/validate-standalone-iso.sh
 
