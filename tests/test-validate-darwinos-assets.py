@@ -5,6 +5,7 @@ import importlib.util
 import plistlib
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "validate-darwinos-assets.py"
@@ -43,6 +44,29 @@ class AssetValidatorTests(unittest.TestCase):
         validator.validate_recovery(self.recovery, report)
         self.assertTrue(report["checks"])
         self.assertTrue(all(item["status"] == "passed" for item in report["checks"]))
+
+
+    def test_ocvalidate_success_is_reported(self):
+        result = __import__("subprocess").CompletedProcess(
+            args=["ocvalidate"], returncode=0, stdout="No issues found.", stderr=""
+        )
+        with mock.patch.object(validator.subprocess, "run", return_value=result):
+            report = {"checks": []}
+            validator.validate_efi(self.efi_root, report, "ocvalidate")
+        schema = next(item for item in report["checks"] if item["name"] == "opencore-schema")
+        self.assertEqual(schema["status"], "passed")
+        self.assertIn("No issues found", schema["detail"])
+
+    def test_ocvalidate_failure_is_reported(self):
+        result = __import__("subprocess").CompletedProcess(
+            args=["ocvalidate"], returncode=1, stdout="", stderr="Invalid key."
+        )
+        with mock.patch.object(validator.subprocess, "run", return_value=result):
+            report = {"checks": []}
+            validator.validate_efi(self.efi_root, report, "ocvalidate")
+        schema = next(item for item in report["checks"] if item["name"] == "opencore-schema")
+        self.assertEqual(schema["status"], "failed")
+        self.assertIn("Invalid key", schema["detail"])
 
     def test_missing_configured_driver_is_reported(self):
         (self.efi_root / "EFI" / "OC" / "Drivers" / "OpenRuntime.efi").unlink()
