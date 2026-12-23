@@ -28,10 +28,19 @@
 - [ ] Implement a real backend only after confirming a supported host environment.
 
 ## Milestone 0.5 — Runtime lifecycle
-- [ ] Persist or reconstruct VM runtime status safely.
-- [ ] Add asynchronous start/stop operations for a supported backend.
-- [ ] Surface backend logs and actionable errors.
-- [ ] Prevent conflicting operations on the same VM.
+- [x] Define the state machine, conflict rules, logging requirements, and crash-recovery policy in [runtime-lifecycle.md](runtime-lifecycle.md).
+- [ ] Add runtime snapshot model and versioned persistence.
+- [ ] Add lifecycle coordinator with per-VM operation locking.
+- [ ] Add asynchronous backend completion and operation IDs.
+- [ ] Add bounded timestamped logs to the UI.
+- [ ] Add fake-backend tests for success, failure, duplicate requests, stale completions, and restart recovery.
+
+## Milestone 0.6 — Real backend integration
+- [ ] Confirm a supported host OS and hardware environment.
+- [ ] Select an existing virtualization backend suitable for that host.
+- [ ] Add backend capability detection and actionable setup errors.
+- [ ] Add VM boot media and storage configuration only when required by the selected backend.
+- [ ] Verify start, stop, and guest shutdown on a real host.
 
 ## Longer-term research
 - [ ] Evaluate platform constraints and Apple's licensing requirements.
