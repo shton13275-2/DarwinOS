@@ -490,8 +490,7 @@ private slots:
         QVERIFY(summary.contains(QStringLiteral("Host:")));
         QVERIFY(summary.contains(host.architecture));
         if (host.isWindows) {
-            QVERIFY(summary.contains(QStringLiteral("Firmware virtualization:")));
-            QVERIFY(summary.contains(QStringLiteral("Hypervisor currently active:")));
+            QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows:")));
         }
     }
 };
