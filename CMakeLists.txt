@@ -47,7 +47,6 @@ if(BUILD_TESTING)
         src/vm_lifecycle_controller.cpp
     )
 
-    # Keep a console subsystem and force Qt Test's text logger in CI.
     set_target_properties(VmConfigTests PROPERTIES
         WIN32_EXECUTABLE FALSE
     )
@@ -59,5 +58,6 @@ if(BUILD_TESTING)
         Qt6::Test
     )
 
-    add_test(NAME VmConfigTests COMMAND VmConfigTests -o -,txt -v2)
+    # Let Qt Test use its default text logger; avoid custom output routing.
+    add_test(NAME VmConfigTests COMMAND VmConfigTests)
 endif()
