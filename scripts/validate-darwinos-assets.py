@@ -22,6 +22,40 @@ def safe_relative(value):
     return path
 
 
+def validate_config_file(config_path, report, ocvalidate=None):
+    """Parse and optionally schema-validate one standalone OpenCore config.plist."""
+    config_path = Path(config_path).expanduser().resolve()
+    if not config_path.is_file() or config_path.stat().st_size == 0:
+        add_check(report, "opencore-config-plist", "failed", f"Missing or empty config.plist: {config_path}")
+        return None
+    try:
+        with config_path.open("rb") as stream:
+            config = plistlib.load(stream)
+    except Exception as error:
+        add_check(report, "opencore-config-plist", "failed", f"Could not parse config.plist: {error}")
+        return None
+    if not isinstance(config, dict):
+        add_check(report, "opencore-config-plist", "failed", "config.plist root must be a dictionary")
+        return None
+    add_check(report, "opencore-config-plist", "passed", "config.plist parsed successfully")
+
+    if ocvalidate:
+        try:
+            result = subprocess.run(
+                [str(ocvalidate), str(config_path)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            output = "\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
+            detail = output or f"ocvalidate exited with code {result.returncode}"
+            add_check(report, "opencore-schema", "passed" if result.returncode == 0 else "failed", detail)
+        except Exception as error:
+            add_check(report, "opencore-schema", "failed", f"Could not run ocvalidate: {error}")
+    return config
+
+
 def validate_efi(root, report, ocvalidate=None):
     efi = root / "EFI"
     oc = efi / "OC"
@@ -32,36 +66,9 @@ def validate_efi(root, report, ocvalidate=None):
         return
 
     add_check(report, "efi-required-files", "passed", "BOOTx64.efi, OpenCore.efi and config.plist exist and are non-empty")
-    try:
-        with (oc / "config.plist").open("rb") as stream:
-            config = plistlib.load(stream)
-    except Exception as error:
-        add_check(report, "opencore-config-plist", "failed", f"Could not parse config.plist: {error}")
+    config = validate_config_file(oc / "config.plist", report, ocvalidate)
+    if config is None:
         return
-    if not isinstance(config, dict):
-        add_check(report, "opencore-config-plist", "failed", "config.plist root must be a dictionary")
-        return
-    add_check(report, "opencore-config-plist", "passed", "config.plist parsed successfully")
-
-    if ocvalidate:
-        try:
-            result = subprocess.run(
-                [str(ocvalidate), str(oc / "config.plist")],
-                capture_output=True,
-                text=True,
-                timeout=60,
-                check=False,
-            )
-            output = "\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
-            detail = output or f"ocvalidate exited with code {result.returncode}"
-            add_check(
-                report,
-                "opencore-schema",
-                "passed" if result.returncode == 0 else "failed",
-                detail,
-            )
-        except Exception as error:
-            add_check(report, "opencore-schema", "failed", f"Could not run ocvalidate: {error}")
 
     uefi = config.get("UEFI", {})
     if not isinstance(uefi, dict):
@@ -156,12 +163,16 @@ def validate_recovery(root, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--efi-root", help="Mounted EFI volume root containing EFI/BOOT and EFI/OC")
+    parser.add_argument("--config-plist", help="Validate a standalone OpenCore config.plist without an EFI volume")
     parser.add_argument("--recovery-root", help="Directory containing BaseSystem.dmg and BaseSystem.chunklist")
     parser.add_argument("--ocvalidate", help="Path to the matching OpenCore release ocvalidate executable")
     parser.add_argument("--require-efi", action="store_true", help="Fail if --efi-root is not supplied")
+    parser.add_argument("--require-config", action="store_true", help="Fail if --config-plist is not supplied")
     parser.add_argument("--require-recovery", action="store_true", help="Fail if --recovery-root is not supplied")
     parser.add_argument("--report", default="darwinos-assets-report.json")
     args = parser.parse_args()
+    if args.efi_root and args.config_plist:
+        parser.error("--efi-root and --config-plist cannot be used together")
 
     report = {
         "schemaVersion": 1,
@@ -186,6 +197,16 @@ def main():
             validate_efi(root, report, args.ocvalidate)
         else:
             validate_recovery(root, report)
+
+    if args.config_plist:
+        config_path = Path(args.config_plist).expanduser().resolve()
+        if not config_path.is_file():
+            add_check(report, "config-input", "failed", f"File does not exist: {config_path}")
+        else:
+            add_check(report, "config-input", "passed", str(config_path))
+            validate_config_file(config_path, report, args.ocvalidate)
+    elif args.require_config:
+        add_check(report, "config-input", "failed", "config.plist input was required but not supplied")
 
     report["overallStatus"] = "failed" if any(c["status"] == "failed" for c in report["checks"]) else "passed"
     report_path = Path(args.report).expanduser().resolve()
