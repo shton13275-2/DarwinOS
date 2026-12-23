@@ -91,21 +91,44 @@ void QemuAssetProvisioner::createSystemDiskAsync(const QString &qemuImgExecutabl
         return;
     }
 
+    const QString temporaryPath =
+        destinationPath + QStringLiteral(".creating-")
+        + QUuid::createUuid().toString(QUuid::WithoutBraces);
     auto *process = new QProcess(this);
     auto completed = std::make_shared<bool>(false);
-    const auto finish = [process, completed, completion](bool success, const QString &message) {
+    const auto finish = [process, completed, completion, temporaryPath]
+                        (bool success, const QString &message) {
         if (*completed)
             return;
         *completed = true;
-        if (completion)
-            completion(success, message);
+        if (!success) {
+            QFile::remove(temporaryPath);
+            if (completion)
+                completion(false, message);
+            process->deleteLater();
+            return;
+        }
+
+        // Publish only a fully-created disk, and never replace a file created
+        // by another operation after our initial existence check.
+        if (QFileInfo::exists(temporaryPath)
+            && !QFileInfo::exists(temporaryPath.left(temporaryPath.lastIndexOf(QStringLiteral(".creating-"))))
+            && QFile::rename(temporaryPath,
+                             temporaryPath.left(temporaryPath.lastIndexOf(QStringLiteral(".creating-"))))) {
+            if (completion)
+                completion(true, QStringLiteral("Sparse qcow2 system disk created."));
+        } else {
+            QFile::remove(temporaryPath);
+            if (completion)
+                completion(false, QStringLiteral("Could not publish qcow2 disk without overwriting an existing file."));
+        }
         process->deleteLater();
     };
 
     connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
             this, [finish, process](int exitCode, QProcess::ExitStatus exitStatus) {
         if (exitStatus == QProcess::NormalExit && exitCode == 0) {
-            finish(true, QStringLiteral("Sparse qcow2 system disk created."));
+            finish(true, QString());
             return;
         }
         const QString diagnostic = QString::fromLocal8Bit(process->readAllStandardError()).trimmed();
@@ -123,6 +146,6 @@ void QemuAssetProvisioner::createSystemDiskAsync(const QString &qemuImgExecutabl
     process->setProgram(qemuImgExecutable);
     process->setArguments({QStringLiteral("create"),
                            QStringLiteral("-f"), QStringLiteral("qcow2"),
-                           destinationPath, QStringLiteral("%1G").arg(sizeGiB)});
+                           temporaryPath, QStringLiteral("%1G").arg(sizeGiB)});
     process->start();
 }
