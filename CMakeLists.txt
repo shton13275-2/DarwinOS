@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(DarwinOSLite VERSION 0.4.0 LANGUAGES CXX)
+project(DarwinOSLite VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,8 @@ qt_add_executable(DarwinOSLite
     src/config_store.cpp
     src/virtualization_backend.h
     src/virtualization_backend.cpp
+    src/runtime_state.h
+    src/runtime_state.cpp
 )
 
 target_link_libraries(DarwinOSLite PRIVATE Qt6::Widgets)
@@ -37,6 +39,8 @@ if(BUILD_TESTING)
         src/config_store.cpp
         src/virtualization_backend.h
         src/virtualization_backend.cpp
+        src/runtime_state.h
+        src/runtime_state.cpp
     )
 
     target_include_directories(VmConfigTests PRIVATE src)
