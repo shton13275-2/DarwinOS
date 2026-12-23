@@ -1,5 +1,6 @@
 name: Standalone Linux Image (Manual)
 # Keep this workflow on main so push-based CI can validate the feature-branch pipeline.
+# The pipeline source is checked out separately so fixes on the source branch are tested.
 
 on:
   push:
@@ -59,24 +60,24 @@ jobs:
 
               mkdir -p standalone/live-build/config/package-lists
               cat > standalone/live-build/config/package-lists/darwinos-host.list.chroot <<EOF
-          systemd-sysv
-          linux-image-amd64
-          firmware-linux
-          firmware-misc-nonfree
-          sudo
-          network-manager
-          openssh-client
-          qemu-system-x86
-          qemu-utils
-          ovmf
-          qt6-base-dev
-          xserver-xorg
-          xinit
-          openbox
-          dbus-x11
-          pciutils
-          usbutils
-          EOF
+systemd-sysv
+linux-image-amd64
+firmware-linux
+firmware-misc-nonfree
+sudo
+network-manager
+openssh-client
+qemu-system-x86
+qemu-utils
+ovmf
+qt6-base-dev
+xserver-xorg
+xinit
+openbox
+dbus-x11
+pciutils
+usbutils
+EOF
 
               cd standalone/live-build
               lb config \
