@@ -1,4 +1,5 @@
 name: Standalone Linux Image (Manual)
+# Keep this workflow on main so push-based CI can validate the feature-branch pipeline.
 
 on:
   push:
