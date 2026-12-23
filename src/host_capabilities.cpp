@@ -113,9 +113,9 @@ HostCapabilities HostCapabilities::detect()
 
 #ifdef Q_OS_WIN
     result.cpuModel = detectCpuModel();
-    // These Windows processor-feature identifiers are documented by
-    // IsProcessorFeaturePresent. A false result means the feature is not
-    // exposed as available to Windows; it is not a raw hardware CPUID dump.
+#if defined(_M_X64) || defined(_M_IX86)
+    // These Windows processor-feature identifiers describe x86 features.
+    // Do not report them as unavailable on non-x86 Windows hosts.
     constexpr DWORD sse42Feature = 38;
     constexpr DWORD avxFeature = 39;
     constexpr DWORD avx2Feature = 40;
@@ -123,6 +123,7 @@ HostCapabilities HostCapabilities::detect()
     result.cpuSse42 = IsProcessorFeaturePresent(sse42Feature) != FALSE;
     result.cpuAvx = IsProcessorFeaturePresent(avxFeature) != FALSE;
     result.cpuAvx2 = IsProcessorFeaturePresent(avx2Feature) != FALSE;
+#endif
 #endif
 
 #ifdef Q_OS_WIN
