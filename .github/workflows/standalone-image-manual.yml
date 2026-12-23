@@ -92,7 +92,7 @@ jobs:
               test -n "$image"
               cp "$image" /work/dist/DarwinOS-Debian13-host-prototype-amd64.iso
             '
-          sudo chown "$USER":"$USER" dist/DarwinOS-Debian13-host-prototype-amd64.iso
+          sudo chown -R "$USER":"$USER" dist
 
       - name: Validate ISO structure and checksum
         run: |
