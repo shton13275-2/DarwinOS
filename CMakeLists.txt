@@ -20,6 +20,8 @@ qt_add_executable(DarwinOSLite
     src/virtualization_backend.cpp
     src/runtime_state.h
     src/runtime_state.cpp
+    src/vm_lifecycle_controller.h
+    src/vm_lifecycle_controller.cpp
 )
 
 target_link_libraries(DarwinOSLite PRIVATE Qt6::Widgets)
@@ -41,6 +43,8 @@ if(BUILD_TESTING)
         src/virtualization_backend.cpp
         src/runtime_state.h
         src/runtime_state.cpp
+        src/vm_lifecycle_controller.h
+        src/vm_lifecycle_controller.cpp
     )
 
     target_include_directories(VmConfigTests PRIVATE src)
