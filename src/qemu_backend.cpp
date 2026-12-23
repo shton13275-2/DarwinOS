@@ -14,14 +14,54 @@ QemuBackend::QemuBackend(QString exe,QObject *p):QObject(p),m_executable(std::mo
 #endif
  }}
 QemuBackend::~QemuBackend(){auto all=m_sessions;for(auto s:all){QObject::disconnect(s->process,nullptr,this,nullptr);QObject::disconnect(s->timer,nullptr,this,nullptr);s->timer->stop();if(s->process->state()!=QProcess::NotRunning){s->process->kill();s->process->waitForFinished(1000);}delete s;}}
+bool QemuBootAssets::isConfigured() const
+{
+ return !ovmfCode.isEmpty() || !ovmfVars.isEmpty() || !openCoreDisk.isEmpty() || !systemDisk.isEmpty();
+}
+bool QemuBootAssets::isValid(QString *reason) const
+{
+ const auto fail=[reason](const QString &v){if(reason)*reason=v;return false;};
+ if(!isConfigured()){if(reason)reason->clear();return true;}
+ const struct { const char *label; const QString *path; } items[]={
+  {"OVMF code",&ovmfCode},{"OVMF variables",&ovmfVars},{"OpenCore disk",&openCoreDisk},{"system disk",&systemDisk}};
+ for(const auto &item:items){
+  const QFileInfo info(*item.path);
+  if(item.path->trimmed().isEmpty() || !info.exists() || !info.isFile())
+   return fail(QStringLiteral("%1 file was not found: %2").arg(QString::fromLatin1(item.label),*item.path));
+ }
+ if(reason)reason->clear();
+ return true;
+}
 QString QemuBackend::id()const{return QStringLiteral("qemu");}
 QString QemuBackend::displayName()const{return QStringLiteral("QEMU (%1)").arg(m_accelerator.toUpper());}
 bool QemuBackend::isAvailable(QString *r)const{QFileInfo f(m_executable);if(m_executable.isEmpty()||!f.exists()||!f.isFile()){if(r)*r=QStringLiteral("qemu-system-x86_64 was not found on PATH.");return false;}if(r)r->clear();return true;}
 VmRuntimeState QemuBackend::state(const QString &id)const{auto i=m_sessions.constFind(id);return i==m_sessions.cend()?m_final.value(id,VmRuntimeState::Stopped):(*i)->state;}
 void QemuBackend::setAccelerator(const QString &a){auto v=a.trimmed().toLower();if(m_sessions.isEmpty()&&(v=="whpx"||v=="tcg"))m_accelerator=v;}
-QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a){return {"-name",c.name,"-machine","q35","-accel",a,"-cpu","max","-smp",QString::number(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-display","none","-monitor","none","-serial","none","-parallel","none","-no-reboot","-qmp","stdio"};}
+void QemuBackend::setBootAssets(const QemuBootAssets &assets){if(m_sessions.isEmpty())m_bootAssets=assets;}
+static QString qemuOptionPath(QString path)
+{
+ path.replace(QLatin1Char(','),QStringLiteral(",,"));
+ return path;
+}
+QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a){return buildArguments(c,a,QemuBootAssets{});}
+QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const QemuBootAssets &assets)
+{
+ QStringList args={"-name",c.name,"-machine","q35","-accel",a,"-cpu","max","-smp",QString::number(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-display","none","-monitor","none","-serial","none","-parallel","none","-no-reboot"};
+ if(assets.isConfigured()){
+  args << "-drive" << QStringLiteral("if=pflash,format=raw,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
+  args << "-drive" << QStringLiteral("if=pflash,format=raw,file=%1").arg(qemuOptionPath(assets.ovmfVars));
+  args << "-device" << "ich9-ahci,id=sata";
+  args << "-drive" << QStringLiteral("if=none,id=opencore,format=raw,file=%1").arg(qemuOptionPath(assets.openCoreDisk));
+  args << "-device" << "ide-hd,bus=sata.2,drive=opencore,bootindex=1";
+  args << "-drive" << QStringLiteral("if=none,id=system,format=qcow2,file=%1").arg(qemuOptionPath(assets.systemDisk));
+  args << "-device" << "ide-hd,bus=sata.3,drive=system,bootindex=2";
+  args << "-boot" << "menu=on";
+ }
+ args << "-qmp" << "stdio";
+ return args;
+}
 void QemuBackend::startAsync(const VmConfig &c,Completion done){
- QString e;if(!c.isValid(&e)||!isAvailable(&e)){if(done)done({false,e});return;}
+ QString e;if(!c.isValid(&e)||!isAvailable(&e)||!m_bootAssets.isValid(&e)){if(done)done({false,e});return;}
  if(m_sessions.contains(c.id)){if(done)done({false,QStringLiteral("A QEMU process already exists for this VM.")});return;}
  auto s=new Session;s->start=std::move(done);s->process=new QProcess(this);s->timer=new QTimer(this);s->timer->setSingleShot(true);m_sessions.insert(c.id,s);m_final.remove(c.id);
  connect(s->process,&QProcess::readyReadStandardOutput,this,[this,id=c.id,s]{readQmp(id,s);});
@@ -29,7 +69,7 @@ void QemuBackend::startAsync(const VmConfig &c,Completion done){
  connect(s->process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,id=c.id,s](int n,QProcess::ExitStatus x){processFinished(id,s,n,x);});
  connect(s->process,&QProcess::errorOccurred,this,[this,id=c.id,s](QProcess::ProcessError x){if(x==QProcess::FailedToStart){finishStart(id,s,{false,s->process->errorString()});remove(id,s);}});
  connect(s->timer,&QTimer::timeout,this,[this,id=c.id,s]{if(s->stopping){s->process->kill();}else{finishStart(id,s,{false,QStringLiteral("Timed out waiting for QMP handshake.")});s->process->kill();}});
- s->process->setProgram(m_executable);s->process->setArguments(buildArguments(c,m_accelerator));s->process->setProcessChannelMode(QProcess::SeparateChannels);s->process->start();s->timer->start(15000);
+ s->process->setProgram(m_executable);s->process->setArguments(buildArguments(c,m_accelerator,m_bootAssets));s->process->setProcessChannelMode(QProcess::SeparateChannels);s->process->start();s->timer->start(15000);
 }
 void QemuBackend::stopAsync(const QString &id,Completion done){auto s=m_sessions.value(id,nullptr);if(!s||s->state!=VmRuntimeState::Running||s->stopping){if(done)done({false,QStringLiteral("No confirmed running QEMU process.")});return;}s->stopping=true;s->state=VmRuntimeState::Stopping;s->stop=std::move(done);s->timer->start(5000);send(s,R"({"execute":"quit","id":3})");}
 void QemuBackend::readQmp(const QString &id,Session *s){s->buffer+=s->process->readAllStandardOutput();for(;;){auto n=s->buffer.indexOf('\n');if(n<0)break;auto line=s->buffer.left(n).trimmed();s->buffer.remove(0,n+1);if(!line.isEmpty())message(id,s,line);}}
