@@ -25,7 +25,7 @@ jobs:
           sudo apt-get install --yes \
             live-build debootstrap squashfs-tools xorriso \
             grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
-            qemu-system-x86
+            qemu-system-x86 ovmf
 
       - name: Configure Debian 13 live system
         run: |
