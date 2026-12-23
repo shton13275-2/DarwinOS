@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Unit tests for validate-darwinos-assets.py; uses temporary synthetic assets."""
+
+import importlib.util
+import plistlib
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("validate-darwinos-assets.py")
+SPEC = importlib.util.spec_from_file_location("asset_validator", SCRIPT)
+validator = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(validator)
+
+
+class AssetValidatorTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.efi_root = self.root / "volume"
+        oc = self.efi_root / "EFI" / "OC"
+        (self.efi_root / "EFI" / "BOOT").mkdir(parents=True)
+        (oc / "Drivers").mkdir(parents=True)
+        (oc / "Kexts" / "Lilu.kext").mkdir(parents=True)
+        (self.efi_root / "EFI" / "BOOT" / "BOOTx64.efi").write_bytes(b"fixture")
+        (oc / "OpenCore.efi").write_bytes(b"fixture")
+        (oc / "Drivers" / "OpenRuntime.efi").write_bytes(b"fixture")
+        config = {
+            "UEFI": {"Drivers": ["OpenRuntime.efi"]},
+            "Kernel": {"Add": [{"BundlePath": "Lilu.kext", "Enabled": True}]},
+        }
+        with (oc / "config.plist").open("wb") as stream:
+            plistlib.dump(config, stream)
+        self.recovery = self.root / "recovery"
+        self.recovery.mkdir()
+        (self.recovery / "BaseSystem.dmg").write_bytes(b"dmg")
+        (self.recovery / "BaseSystem.chunklist").write_bytes(b"chunklist")
+
+    def test_valid_efi_and_recovery(self):
+        report = {"checks": []}
+        validator.validate_efi(self.efi_root, report)
+        validator.validate_recovery(self.recovery, report)
+        self.assertTrue(report["checks"])
+        self.assertTrue(all(item["status"] == "passed" for item in report["checks"]))
+
+    def test_missing_configured_driver_is_reported(self):
+        (self.efi_root / "EFI" / "OC" / "Drivers" / "OpenRuntime.efi").unlink()
+        report = {"checks": []}
+        validator.validate_efi(self.efi_root, report)
+        result = next(item for item in report["checks"] if item["name"] == "opencore-drivers")
+        self.assertEqual(result["status"], "failed")
+
+    def test_missing_recovery_chunklist_is_reported(self):
+        (self.recovery / "BaseSystem.chunklist").unlink()
+        report = {"checks": []}
+        validator.validate_recovery(self.recovery, report)
+        self.assertEqual(report["checks"][0]["status"], "failed")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
