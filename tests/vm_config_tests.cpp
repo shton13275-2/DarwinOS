@@ -394,6 +394,28 @@ private slots:
         QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
     }
 
+    void lifecycleControllerReportsRuntimePersistenceFailure()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Persistence failure VM");
+
+        const QString runtimePath = RuntimeStateStore::filePath();
+        QVERIFY(QDir().mkpath(runtimePath));
+
+        QSignalSpy failureSpy(&controller, &VmLifecycleController::persistenceFailed);
+        QString error;
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(failureSpy.count(), 1);
+        const QList<QVariant> arguments = failureSpy.takeFirst();
+        QCOMPARE(arguments.at(0).toString(), config.id);
+        QVERIFY(!arguments.at(1).toString().isEmpty());
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+
+        QDir(runtimePath).removeRecursively();
+    }
+
     void runtimeSnapshotRecoversActiveStatesAsUnknown()
     {
         std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotRecoversActiveStatesAsUnknown\n");
