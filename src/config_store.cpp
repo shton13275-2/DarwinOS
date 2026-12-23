@@ -181,6 +181,10 @@ bool ConfigStore::saveAll(const QList<VmConfig> &configs, QString *error)
 
     const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Indented);
     QSaveFile file(path);
+    // Windows may reject replacing an existing file through the atomic rename
+    // path (for example when an antivirus/indexer briefly holds the target).
+    // Allow Qt's direct-write fallback so legacy config migration can proceed.
+    file.setDirectWriteFallback(true);
     if (!file.open(QIODevice::WriteOnly)) {
         if (error)
             *error = file.errorString();
