@@ -138,3 +138,15 @@ jobs:
           path: dist/
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Upload compact UEFI boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-UEFI-boot-diagnostics
+          path: |
+            dist/qemu-uefi-screen.ppm
+            dist/qemu-uefi-serial.log
+            dist/qemu-uefi-smoke-report.json
+          if-no-files-found: warn
+          retention-days: 14
