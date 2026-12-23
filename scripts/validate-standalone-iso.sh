@@ -21,7 +21,7 @@ if ! grep -Eiq '0x0*ef|(^|[^0-9])239([^0-9]|$)|UEFI|EFI' "$report_path"; then
   exit 1
 fi
 
-xorriso -indev "$iso_path" -find / -type f -print > "$file_list_path"
+xorriso -indev "$iso_path" -find / -type f -exec echo > "$file_list_path"
 if ! grep -Eiq '(^|/)EFI/BOOT/BOOTX64\.EFI$' "$file_list_path"; then
   echo "The x86-64 UEFI fallback loader EFI/BOOT/BOOTX64.EFI is missing." >&2
   exit 1
