@@ -8,12 +8,12 @@ The Windows workflow downloads Apple's macOS Tahoe online Recovery image with Op
 
 1. Install Python 3 for Windows and make sure the Python launcher `py` is available in Command Prompt.
 2. Download the latest stable OpenCorePkg release from [Acidanthera OpenCorePkg Releases](https://github.com/acidanthera/OpenCorePkg/releases).
-3. Extract the ZIP, for example to `C:\\DarwinOS\\OpenCorePkg`.
-4. Open `Utilities\\macrecovery` inside the extracted folder.
+3. Extract the ZIP, for example to `C:\DarwinOS\OpenCorePkg`.
+4. Open `Utilities\macrecovery` inside the extracted folder.
 
 ## 2. Download the Tahoe 26 Recovery image
 
-Open Command Prompt in the `Utilities\\macrecovery` directory and run:
+Open Command Prompt in the `Utilities\macrecovery` directory and run:
 
 ```bat
 macrecovery.bat -b Mac-CFF7D910A743CAAF -m 00000000000000000 -os latest download
@@ -22,7 +22,7 @@ macrecovery.bat -b Mac-CFF7D910A743CAAF -m 00000000000000000 -os latest download
 The Tahoe entry is maintained in the upstream OpenCore recovery URL list. When the download completes, check that this folder exists:
 
 ```text
-Utilities\\macrecovery\\com.apple.recovery.boot\\
+Utilities\macrecovery\com.apple.recovery.boot\
   BaseSystem.dmg
   BaseSystem.chunklist
 ```
@@ -36,10 +36,10 @@ References:
 
 ## 3. Prepare the OpenCore EFI folder
 
-1. Open `X64\\EFI` in the extracted OpenCorePkg.
+1. Open `X64\EFI` in the extracted OpenCorePkg.
 2. Use that `EFI` directory as the starting point for the disk.
-3. Configure `EFI\\OC\\config.plist` for DarwinOS's QEMU virtual hardware. Do not assume the sample configuration is ready to boot.
-4. Ensure `EFI\\OC\\Drivers` contains a compatible HFS+ driver (commonly `HfsPlus.efi`) and that the driver is enabled in `config.plist`. The Recovery DMG may not load without HFS+ support.
+3. Configure `EFI\OC\config.plist` for DarwinOS's QEMU virtual hardware. Do not assume the sample configuration is ready to boot.
+4. Ensure `EFI\OC\Drivers` contains a compatible HFS+ driver (commonly `HfsPlus.efi`) and that the driver is enabled in `config.plist`. The Recovery DMG may not load without HFS+ support.
 5. Add a VirtualSMC setup compatible with the target macOS version to the OpenCore configuration. DarwinOS does not add a second QEMU AppleSMC device.
 
 ## 4. Create a 2 GB VHDX using Windows DiskPart
@@ -55,8 +55,8 @@ diskpart
 Then enter these commands one at a time:
 
 ```text
-create vdisk file="C:\\DarwinOS\\OpenCore-Recovery.vhdx" maximum=2048 type=expandable
-select vdisk file="C:\\DarwinOS\\OpenCore-Recovery.vhdx"
+create vdisk file="C:\DarwinOS\OpenCore-Recovery.vhdx" maximum=2048 type=expandable
+select vdisk file="C:\DarwinOS\OpenCore-Recovery.vhdx"
 attach vdisk
 convert gpt
 create partition efi size=512
@@ -72,17 +72,17 @@ If the parent folder does not exist, create it first in Explorer. If drive lette
 In Command Prompt, adjust the OpenCorePkg path if you extracted it somewhere else:
 
 ```bat
-robocopy "C:\\DarwinOS\\OpenCorePkg\\X64\\EFI" "R:\\EFI" /E
-robocopy "C:\\DarwinOS\\OpenCorePkg\\Utilities\\macrecovery\\com.apple.recovery.boot" "R:\\com.apple.recovery.boot" /E
+robocopy "C:\DarwinOS\OpenCorePkg\X64\EFI" "R:\EFI" /E
+robocopy "C:\DarwinOS\OpenCorePkg\Utilities\macrecovery\com.apple.recovery.boot" "R:\com.apple.recovery.boot" /E
 ```
 
-Check that the VHDX contains both `R:\\EFI\\BOOT\\BOOTx64.efi` and `R:\\com.apple.recovery.boot\\BaseSystem.dmg` plus its chunklist. Do not detach the VHDX until the copies finish.
+Check that the VHDX contains both `R:\EFI\BOOT\BOOTx64.efi` and `R:\com.apple.recovery.boot\BaseSystem.dmg` plus its chunklist. Do not detach the VHDX until the copies finish.
 
 Detach it:
 
 ```bat
 diskpart
-select vdisk file="C:\\DarwinOS\\OpenCore-Recovery.vhdx"
+select vdisk file="C:\DarwinOS\OpenCore-Recovery.vhdx"
 detach vdisk
 exit
 ```

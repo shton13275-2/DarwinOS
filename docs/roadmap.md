@@ -50,6 +50,8 @@
 - [x] Implement QEMU process and QMP lifecycle integration (process-level only; guest boot is not yet supported).
 - [x] Add OVMF / OpenCore / system disk boot asset configuration and QEMU argument generation.
 - [x] Add optional read-only macOS installer ISO CD-ROM attachment and persist its path.
+- [x] Support raw and VHDX OpenCore/recovery EFI disks, attached read-only.
+- [ ] Verify the Windows-only macOS 26 Recovery download, OpenCore picker, Recovery boot, and network installation on the target PC.
 - [x] Add guided per-VM preparation of writable OVMF variables and a sparse qcow2 system disk.
 - [x] Choose the baseline SMC architecture: rely on VirtualSMC in the supplied OpenCore environment and do not add QEMU `isa-applesmc` by default.
 - [ ] Verify the supplied VirtualSMC/Lilu configuration and SMC behavior against the selected macOS release on a Windows host.
