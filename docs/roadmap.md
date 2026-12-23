@@ -31,10 +31,12 @@
 - [x] Define the state machine, conflict rules, logging requirements, and crash-recovery policy in [runtime-lifecycle.md](runtime-lifecycle.md).
 - [x] Add runtime snapshot model and versioned persistence with conservative crash recovery.
 - [x] Add tests for active-state recovery and bounded log storage.
-- [ ] Add lifecycle coordinator with per-VM operation locking.
-- [ ] Add asynchronous backend completion and operation IDs.
-- [ ] Connect runtime records and bounded timestamped logs to the UI.
-- [ ] Add fake-backend tests for success, failure, duplicate requests, and stale completions.
+- [x] Add lifecycle coordinator with per-VM operation locking and operation IDs.
+- [x] Define asynchronous backend completion so implementations do not block the UI thread.
+- [x] Connect runtime state and timestamped logs to the Start/Stop UI controls.
+- [x] Add fake-backend tests for successful start/stop and duplicate start prevention.
+- [ ] Add fake-backend tests for backend failures and stale completions.
+- [ ] Verify the updated Windows build and test suite in CI.
 
 ## Milestone 0.6 — Real backend integration
 - [ ] Confirm a supported host OS and hardware environment.
