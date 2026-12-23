@@ -31,3 +31,8 @@ The provisioner is currently a reusable backend utility; the settings dialog sel
 ## Installer media and graphical guest display (Milestone 0.9)
 
 An optional installer ISO path is persisted per VM and attached as a read-only SATA CD-ROM. Its boot index follows OpenCore and precedes the writable system disk. A configured boot-asset set uses `-display default -vga std` to expose the guest framebuffer in a separate QEMU window; the minimal no-assets process smoke test remains `-display none`. The configured guest also receives a QEMU xHCI USB controller, USB keyboard, and USB tablet so the picker and installer can be interacted with. The selected QEMU build must include a working display backend and the listed devices. This is only display and media wiring: OpenCore picker visibility, installer boot, and macOS installation still require host-side verification.
+
+
+## Guest network connectivity (Milestone 0.10)
+
+When the full boot-asset set is configured, QEMU attaches an Intel E1000-compatible `e1000-82545em` virtual NIC to a user-mode network backend (`-netdev user`). This provides outbound NAT connectivity for recovery and installer workflows without requiring a host bridge or administrator-level network configuration. The no-assets headless QMP smoke-test mode remains unchanged and does not receive a virtual NIC. Actual macOS driver recognition, DHCP, DNS, and installer connectivity still require host-side verification; this configuration alone does not prove network access inside the guest.
