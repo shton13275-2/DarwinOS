@@ -62,3 +62,6 @@ try {
 finally {
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# The final test intentionally expects a non-zero child exit code; do not leak it as this suite's exit code.
+exit 0
