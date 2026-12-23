@@ -52,7 +52,7 @@ def validate_efi(root, report, ocvalidate=None):
                 timeout=60,
                 check=False,
             )
-            output = "\\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
+            output = "\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
             detail = output or f"ocvalidate exited with code {result.returncode}"
             add_check(
                 report,
