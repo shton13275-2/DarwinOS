@@ -52,7 +52,22 @@ QString QemuBackend::id()const{return QStringLiteral("qemu");}
 QString QemuBackend::displayName()const{return QStringLiteral("QEMU (%1)").arg(m_accelerator.toUpper());}
 bool QemuBackend::isAvailable(QString *r)const{QFileInfo f(m_executable);if(m_executable.isEmpty()||!f.exists()||!f.isFile()){if(r)*r=QStringLiteral("qemu-system-x86_64 was not found on PATH.");return false;}if(r)r->clear();return true;}
 VmRuntimeState QemuBackend::state(const QString &id)const{auto i=m_sessions.constFind(id);return i==m_sessions.cend()?m_final.value(id,VmRuntimeState::Stopped):(*i)->state;}
-void QemuBackend::setAccelerator(const QString &a){auto v=a.trimmed().toLower();if(m_sessions.isEmpty()&&(v=="whpx"||v=="tcg"))m_accelerator=v;}
+void QemuBackend::setAccelerator(const QString &a)
+{
+ const auto value = a.trimmed().toLower();
+ if (!m_sessions.isEmpty())
+  return;
+#ifdef Q_OS_WIN
+ if (value == QStringLiteral("whpx") || value == QStringLiteral("tcg"))
+  m_accelerator = value;
+#elif defined(Q_OS_LINUX)
+ if (value == QStringLiteral("kvm") || value == QStringLiteral("tcg"))
+  m_accelerator = value;
+#else
+ if (value == QStringLiteral("tcg"))
+  m_accelerator = value;
+#endif
+}
 static QString qemuOptionPath(QString path)
 {
  path.replace(QLatin1Char(','),QStringLiteral(",,"));
