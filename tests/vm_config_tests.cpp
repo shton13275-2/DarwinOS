@@ -127,6 +127,24 @@ private slots:
         QVERIFY(summary.contains(QStringLiteral("x86 Haswell")));
     }
 
+    void hostCpuCapabilitiesReportUnknownWhenProbeIsUnavailable()
+    {
+        HostCapabilities capabilities;
+        capabilities.operatingSystem = QStringLiteral("Windows on ARM");
+        capabilities.architecture = QStringLiteral("arm64");
+        capabilities.cpuModel = QStringLiteral("unavailable");
+        capabilities.cpuFeatureProbeAvailable = false;
+        capabilities.cpuSse42 = false;
+        capabilities.cpuAvx = false;
+        capabilities.cpuAvx2 = false;
+
+        const QString summary = capabilities.summary();
+        QVERIFY(summary.contains(QStringLiteral("Windows-visible CPU features: unknown")));
+        QVERIFY(!summary.contains(QStringLiteral("SSE4.2=not exposed to Windows")));
+        QVERIFY(!summary.contains(QStringLiteral("AVX=not exposed to Windows")));
+        QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
+    }
+
     void qemuArgumentsArePassedAsSeparateValues()
     {
         const VmConfig config;
