@@ -48,8 +48,8 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
 {
  QStringList args={"-name",c.name,"-machine","q35","-accel",a,"-cpu","max","-smp",QString::number(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-display","none","-monitor","none","-serial","none","-parallel","none","-no-reboot"};
  if(assets.isConfigured()){
-  args << "-drive" << QStringLiteral("if=pflash,format=raw,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
-  args << "-drive" << QStringLiteral("if=pflash,format=raw,file=%1").arg(qemuOptionPath(assets.ovmfVars));
+  args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=%1").arg(qemuOptionPath(assets.ovmfCode));
+  args << "-drive" << QStringLiteral("if=pflash,format=raw,unit=1,file=%1").arg(qemuOptionPath(assets.ovmfVars));
   args << "-device" << "ich9-ahci,id=sata";
   args << "-drive" << QStringLiteral("if=none,id=opencore,format=raw,file=%1").arg(qemuOptionPath(assets.openCoreDisk));
   args << "-device" << "ide-hd,bus=sata.2,drive=opencore,bootindex=1";
