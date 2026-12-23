@@ -23,6 +23,7 @@ public:
 signals:
     void runtimeChanged(const QString &vmId, VmRuntimeState state,
                         const QString &message);
+    void persistenceFailed(const QString &vmId, const QString &error);
 
 private:
     struct PendingOperation
