@@ -1,0 +1,30 @@
+# Standalone host image pipeline
+
+The `Standalone Linux Image` workflow builds a Debian 13 (trixie) amd64 live ISO using live-build. It is a host-base prototype, not a complete DarwinOS release image.
+
+## What the workflow currently does
+
+- Builds a hybrid ISO intended to support UEFI boot.
+- Includes a Linux kernel, systemd, NetworkManager, QEMU/KVM packages, OVMF, Qt 6 development/runtime packages, Xorg, and Openbox.
+- Checks that the ISO contains an x86-64 EFI fallback loader and an EFI boot catalog entry.
+- Publishes the ISO, boot catalog report, ISO file listing, and SHA-256 checksum as a short-lived Actions artifact.
+
+## Run it
+
+Open GitHub Actions, select **Standalone Linux Image**, and choose **Run workflow** on the `feat/standalone-image-pipeline` branch.
+
+## Important limitations
+
+- The workflow is manual so a large ISO build does not consume CI minutes on every source change.
+- A successful ISO build and structural check do not prove that the ISO boots on the target PC.
+- This first image does not yet install or automatically launch the DarwinOS Qt application.
+- The image has not yet been tested with QEMU/TCG or on physical hardware.
+- KVM acceleration requires VT-x enabled in firmware and a working Linux KVM device; including QEMU packages does not guarantee this.
+- The image is a development prototype. Do not use it to repartition or overwrite the existing Windows disk.
+
+## Next acceptance steps
+
+1. Run the workflow and fix any live-build or ISO validation errors.
+2. Boot the generated ISO in QEMU with TCG and capture serial/console diagnostics.
+3. Add a reproducible DarwinOS application build and startup service to the image.
+4. Test UEFI boot, devices, and KVM on a separate test drive on the target PC.
