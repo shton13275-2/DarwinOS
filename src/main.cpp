@@ -4,6 +4,7 @@
 #include <QDialog>
 #include <QFormLayout>
 #include <QFont>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
