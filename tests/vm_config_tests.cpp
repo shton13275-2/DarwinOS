@@ -69,6 +69,8 @@ class VmConfigTests final : public QObject
 private slots:
     void initTestCase()
     {
+        std::fprintf(stderr, "[TEST-SLOT] initTestCase\\n");
+        std::fflush(stderr);
         QCoreApplication::setApplicationName(QStringLiteral("DarwinOSLiteTests"));
         QCoreApplication::setOrganizationName(QStringLiteral("DarwinOS"));
         QStandardPaths::setTestModeEnabled(true);
@@ -77,18 +79,24 @@ private slots:
     // Keep each test independent even when an earlier assertion fails.
     void init()
     {
+        std::fprintf(stderr, "[TEST-SLOT] init\\n");
+        std::fflush(stderr);
         QFile::remove(ConfigStore::filePath());
         QFile::remove(RuntimeStateStore::filePath());
     }
 
     void cleanup()
     {
+        std::fprintf(stderr, "[TEST-SLOT] cleanup\\n");
+        std::fflush(stderr);
         QFile::remove(ConfigStore::filePath());
         QFile::remove(RuntimeStateStore::filePath());
     }
 
     void defaultConfigurationIsValid()
     {
+        std::fprintf(stderr, "[TEST-SLOT] defaultConfigurationIsValid\\n");
+        std::fflush(stderr);
         const VmConfig config;
         QString error;
         QVERIFY2(config.isValid(&error), qPrintable(error));
@@ -99,6 +107,8 @@ private slots:
 
     void rejectsInvalidValues()
     {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsInvalidValues\\n");
+        std::fflush(stderr);
         VmConfig config;
         QString error;
         config.name = QStringLiteral("   ");
@@ -124,6 +134,8 @@ private slots:
 
     void savesAndLoadsConfiguration()
     {
+        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsConfiguration\\n");
+        std::fflush(stderr);
         VmConfig expected;
         expected.name = QStringLiteral("Test macOS VM");
         expected.cpuCores = 6;
@@ -144,6 +156,8 @@ private slots:
 
     void savesAndLoadsMultipleVMs()
     {
+        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsMultipleVMs\\n");
+        std::fflush(stderr);
         VmConfig first;
         first.name = QStringLiteral("Development VM");
         VmConfig second;
@@ -164,6 +178,8 @@ private slots:
 
     void rejectsDuplicateVmNames()
     {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsDuplicateVmNames\\n");
+        std::fflush(stderr);
         VmConfig first;
         first.name = QStringLiteral("Same Name");
         VmConfig second;
@@ -176,6 +192,8 @@ private slots:
 
     void migratesLegacySingleVmFile()
     {
+        std::fprintf(stderr, "[TEST-SLOT] migratesLegacySingleVmFile\\n");
+        std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         const QFileInfo info(path);
         QVERIFY(QDir().mkpath(info.absolutePath()));
@@ -207,6 +225,8 @@ private slots:
 
     void refusesToSaveInvalidConfiguration()
     {
+        std::fprintf(stderr, "[TEST-SLOT] refusesToSaveInvalidConfiguration\\n");
+        std::fflush(stderr);
         VmConfig invalid;
         invalid.cpuCores = 0;
         QString error;
@@ -221,6 +241,8 @@ private slots:
 
     void rejectsMissingIdInCurrentCollection()
     {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsMissingIdInCurrentCollection\\n");
+        std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
 
@@ -248,6 +270,8 @@ private slots:
 
     void unavailableBackendNeverClaimsToStart()
     {
+        std::fprintf(stderr, "[TEST-SLOT] unavailableBackendNeverClaimsToStart\\n");
+        std::fflush(stderr);
         UnavailableBackend backend;
         VmConfig config;
         QString reason;
@@ -271,6 +295,8 @@ private slots:
 
     void rejectsMalformedConfigurationFile()
     {
+        std::fprintf(stderr, "[TEST-SLOT] rejectsMalformedConfigurationFile\\n");
+        std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         const QFileInfo info(path);
         QVERIFY(QDir().mkpath(info.absolutePath()));
@@ -289,6 +315,8 @@ private slots:
 
     void lifecycleControllerCoordinatesAsyncStartAndStop()
     {
+        std::fprintf(stderr, "[TEST-SLOT] lifecycleControllerCoordinatesAsyncStartAndStop\\n");
+        std::fflush(stderr);
         FakeBackend backend;
         VmLifecycleController controller(&backend);
         VmConfig config;
@@ -312,6 +340,8 @@ private slots:
 
     void runtimeSnapshotRecoversActiveStatesAsUnknown()
     {
+        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotRecoversActiveStatesAsUnknown\\n");
+        std::fflush(stderr);
         VmRuntimeRecord running;
         running.vmId = QStringLiteral("vm-running");
         running.lastKnownState = VmRuntimeState::Running;
@@ -335,6 +365,8 @@ private slots:
 
     void runtimeSnapshotBoundsLogAndRejectsDuplicateIds()
     {
+        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotBoundsLogAndRejectsDuplicateIds\\n");
+        std::fflush(stderr);
         VmRuntimeRecord record;
         record.vmId = QStringLiteral("vm-log");
         for (int i = 0; i < 205; ++i)
