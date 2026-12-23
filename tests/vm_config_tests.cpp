@@ -4,6 +4,7 @@
 #include "runtime_state.h"
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
+#include "qemu_backend.h"
 
 #include <QDir>
 #include <QFile>
@@ -96,6 +97,28 @@ private slots:
         std::fflush(stderr);
         QFile::remove(ConfigStore::filePath());
         QFile::remove(RuntimeStateStore::filePath());
+    }
+
+    void qemuArgumentsArePassedAsSeparateValues()
+    {
+        const VmConfig config;
+        const QStringList args = QemuBackend::buildArguments(config, QStringLiteral("whpx"));
+        const int nameIndex = args.indexOf(QStringLiteral("-name"));
+        const int accelIndex = args.indexOf(QStringLiteral("-accel"));
+        QVERIFY(nameIndex >= 0);
+        QVERIFY(accelIndex >= 0);
+        QCOMPARE(args.at(nameIndex + 1), config.name);
+        QCOMPARE(args.at(accelIndex + 1), QStringLiteral("whpx"));
+        QVERIFY(args.contains(QStringLiteral("-qmp")));
+        QVERIFY(args.contains(QStringLiteral("stdio")));
+    }
+
+    void qemuBackendReportsMissingExecutable()
+    {
+        QemuBackend backend(QStringLiteral("Z:/not-a-real-qemu.exe"));
+        QString reason;
+        QVERIFY(!backend.isAvailable(&reason));
+        QVERIFY(!reason.isEmpty());
     }
 
     void defaultConfigurationIsValid()
