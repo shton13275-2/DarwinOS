@@ -9,6 +9,7 @@
 #include <QFutureWatcher>
 #include <QFormLayout>
 #include <QFont>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -32,7 +33,7 @@ public:
         : QDialog(parent), originalId(config.id)
     {
         setWindowTitle(QStringLiteral("VM Settings"));
-        setMinimumWidth(380);
+        setMinimumWidth(640);
 
         auto *layout = new QVBoxLayout(this);
         auto *form = new QFormLayout();
@@ -59,6 +60,42 @@ public:
         form->addRow(QStringLiteral("CPU"), cpuSpin);
         form->addRow(QStringLiteral("Memory"), memorySpin);
         form->addRow(QStringLiteral("Virtual disk"), diskSpin);
+
+        const auto addFilePicker = [this, form](const QString &label,
+                                                const QString &initialPath,
+                                                const QString &filter,
+                                                QLineEdit **target) {
+            auto *container = new QWidget(this);
+            auto *row = new QHBoxLayout(container);
+            row->setContentsMargins(0, 0, 0, 0);
+            auto *pathEdit = new QLineEdit(initialPath, container);
+            auto *browseButton = new QPushButton(QStringLiteral("Browse..."), container);
+            row->addWidget(pathEdit, 1);
+            row->addWidget(browseButton);
+            connect(browseButton, &QPushButton::clicked, this,
+                    [this, label, filter, pathEdit] {
+                const QString selected = QFileDialog::getOpenFileName(
+                    this, label, pathEdit->text(), filter);
+                if (!selected.isEmpty())
+                    pathEdit->setText(selected);
+            });
+            form->addRow(label, container);
+            *target = pathEdit;
+        };
+
+        addFilePicker(QStringLiteral("OVMF code firmware"), config.ovmfCodePath,
+                      QStringLiteral("Firmware images (*.fd *.bin);;All files (*)"),
+                      &ovmfCodeEdit);
+        addFilePicker(QStringLiteral("Per-VM OVMF variables"), config.ovmfVarsPath,
+                      QStringLiteral("Firmware variables (*.fd *.bin);;All files (*)"),
+                      &ovmfVarsEdit);
+        addFilePicker(QStringLiteral("OpenCore EFI disk (raw)"), config.openCoreDiskPath,
+                      QStringLiteral("Raw disk images (*.raw *.img);;All files (*)"),
+                      &openCoreDiskEdit);
+        addFilePicker(QStringLiteral("macOS system disk (qcow2)"), config.systemDiskPath,
+                      QStringLiteral("QCOW2 images (*.qcow2);;All files (*)"),
+                      &systemDiskEdit);
+
         layout->addLayout(form);
 
         auto *saveButton = new QPushButton(QStringLiteral("Save"), this);
@@ -81,6 +118,10 @@ public:
         result.cpuCores = cpuSpin->value();
         result.memoryMiB = memorySpin->value();
         result.diskGiB = diskSpin->value();
+        result.ovmfCodePath = ovmfCodeEdit->text().trimmed();
+        result.ovmfVarsPath = ovmfVarsEdit->text().trimmed();
+        result.openCoreDiskPath = openCoreDiskEdit->text().trimmed();
+        result.systemDiskPath = systemDiskEdit->text().trimmed();
         return result;
     }
 
@@ -90,6 +131,10 @@ private:
     QSpinBox *cpuSpin = nullptr;
     QSpinBox *memorySpin = nullptr;
     QSpinBox *diskSpin = nullptr;
+    QLineEdit *ovmfCodeEdit = nullptr;
+    QLineEdit *ovmfVarsEdit = nullptr;
+    QLineEdit *openCoreDiskEdit = nullptr;
+    QLineEdit *systemDiskEdit = nullptr;
 };
 
 QString configSummary(const VmConfig &config)
@@ -98,7 +143,11 @@ QString configSummary(const VmConfig &config)
         .arg(config.name)
         .arg(config.cpuCores)
         .arg(config.memoryMiB)
-        .arg(config.diskGiB);
+        .arg(config.diskGiB)
+        + (config.ovmfCodePath.isEmpty() || config.ovmfVarsPath.isEmpty()
+           || config.openCoreDiskPath.isEmpty() || config.systemDiskPath.isEmpty()
+               ? QStringLiteral("\\nUEFI boot assets: not configured")
+               : QStringLiteral("\\nUEFI boot assets: configured"));
 }
 }
 
