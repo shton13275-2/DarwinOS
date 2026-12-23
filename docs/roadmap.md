@@ -24,7 +24,7 @@
 - [x] Add a safe unavailable-backend implementation.
 - [x] Route Start requests through the backend interface.
 - [x] Test that an unavailable backend never claims a VM started or stopped.
-- [ ] Verify the complete Windows build and test suite in CI.
+- [x] Verify the complete Windows build and test suite in CI (Run #76).
 - [ ] Implement a real backend only after confirming a supported host environment.
 
 ## Milestone 0.5 — Runtime lifecycle
@@ -36,7 +36,7 @@
 - [x] Connect runtime state and timestamped logs to the Start/Stop UI controls.
 - [x] Add fake-backend tests for successful start/stop and duplicate start prevention.
 - [x] Add fake-backend tests for backend failures, backend-confirmed restart eligibility, and stale completions.
-- [ ] Verify the updated Windows build and test suite in CI.
+- [x] Verify the updated Windows build and test suite in CI (Run #76).
 
 ## Milestone 0.6 — Real backend integration
 - [x] Research candidate backends and document host/guest and licensing constraints in [backend-selection.md](backend-selection.md).
