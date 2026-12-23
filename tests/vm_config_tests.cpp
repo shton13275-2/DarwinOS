@@ -155,6 +155,13 @@ private slots:
         QVERIFY(accelIndex >= 0);
         QCOMPARE(args.at(nameIndex + 1), config.name);
         QCOMPARE(args.at(accelIndex + 1), QStringLiteral("whpx"));
+        const int cpuIndex = args.indexOf(QStringLiteral("-cpu"));
+        QVERIFY(cpuIndex >= 0);
+        QCOMPARE(args.at(cpuIndex + 1), QStringLiteral("max"));
+        const int smpIndex = args.indexOf(QStringLiteral("-smp"));
+        QVERIFY(smpIndex >= 0);
+        QCOMPARE(args.at(smpIndex + 1),
+                 QStringLiteral("cpus=6,sockets=1,cores=6,threads=1"));
         QVERIFY(args.contains(QStringLiteral("-qmp")));
         QVERIFY(args.contains(QStringLiteral("stdio")));
         QVERIFY(args.contains(QStringLiteral("-display")));
@@ -328,6 +335,7 @@ private slots:
         QVERIFY2(config.isValid(&error), qPrintable(error));
         QCOMPARE(config.schemaVersion, 1);
         QCOMPARE(config.name, QStringLiteral("macOS VM"));
+        QCOMPARE(config.cpuCores, 6);
         QVERIFY(!config.id.isEmpty());
     }
 
