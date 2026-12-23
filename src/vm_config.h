@@ -15,6 +15,7 @@ struct VmConfig
     QString ovmfVarsPath;
     QString openCoreDiskPath;
     QString systemDiskPath;
+    QString installerIsoPath;
 
     bool isValid(QString *error = nullptr) const;
 };
