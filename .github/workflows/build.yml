@@ -38,4 +38,18 @@ jobs:
         run: cmake --build build --config Release
 
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        shell: pwsh
+        run: |
+          ctest --test-dir build -C Release --output-on-failure --verbose
+          $ctestExitCode = $LASTEXITCODE
+          if ($ctestExitCode -ne 0) {
+            Write-Host "---- CTest LastTest.log ----"
+            $testLog = "build/Testing/Temporary/LastTest.log"
+            if (Test-Path $testLog) {
+              Get-Content $testLog
+            }
+
+            Write-Host "---- Direct test executable ----"
+            & ".\build\Release\VmConfigTests.exe"
+            exit $ctestExitCode
+          }
