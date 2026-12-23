@@ -49,6 +49,20 @@ try {
         Write-Check "FAIL" "Firmware virtualization is disabled or unavailable. Enable Intel VT-x/AMD-V in BIOS/UEFI, then rerun."
     } else { Write-Check "WARN" "CPU virtualization capability could not be confirmed." }
 } catch { Write-Check "WARN" "Host diagnostics could not be completed: $($_.Exception.Message)" }
+
+try {
+    $dismOutput = (& dism.exe /Online /Get-FeatureInfo /FeatureName:HypervisorPlatform 2>&1 | Out-String)
+    if ($dismOutput -match "State\s*:\s*Enabled") {
+        Write-Check "OK" "Windows Hypervisor Platform optional feature is enabled."
+    } elseif ($dismOutput -match "State\s*:\s*Disabled") {
+        Write-Check "WARN" "Windows Hypervisor Platform optional feature is disabled."
+    } else {
+        Write-Check "WARN" "Windows Hypervisor Platform state could not be determined."
+    }
+} catch {
+    Write-Check "WARN" "WHPX feature state query failed: $($_.Exception.Message)"
+}
+
 $qemu = Get-Command "qemu-system-x86_64.exe" -ErrorAction SilentlyContinue
 if (-not $qemu) { $qemu = Get-Command "qemu-system-x86_64" -ErrorAction SilentlyContinue }
 if ($qemu) {
@@ -61,6 +75,7 @@ if (-not $qemuImg) { $qemuImg = Get-Command "qemu-img" -ErrorAction SilentlyCont
 if ($qemuImg) { Write-Check "OK" "qemu-img: $($qemuImg.Source)" }
 elseif ($PrepareStorage) { Write-Check "FAIL" "qemu-img is required for -PrepareStorage but was not found on PATH." }
 else { Write-Check "WARN" "qemu-img was not found on PATH. Storage preparation will be unavailable." }
+$efiValidationPassed = $false
 $ocvalidate = Get-Command "ocvalidate.exe" -ErrorAction SilentlyContinue
 if (-not $ocvalidate) { $ocvalidate = Get-Command "ocvalidate" -ErrorAction SilentlyContinue }
 if (-not [string]::IsNullOrWhiteSpace($EfiSource)) {
@@ -74,17 +89,18 @@ if (-not [string]::IsNullOrWhiteSpace($EfiSource)) {
             $xml.Load($configPath)
             if ($xml.DocumentElement.Name -ne "plist") { throw "Root XML element is not plist." }
             Write-Check "OK" "config.plist is well-formed XML."
+            $efiValidationPassed = $true
         } catch { Write-Check "FAIL" "config.plist could not be parsed: $($_.Exception.Message)" }
         if ($ocvalidate) {
             & $ocvalidate.Source $configPath
-            if ($LASTEXITCODE -eq 0) { Write-Check "OK" "ocvalidate passed." }
+            if ($LASTEXITCODE -eq 0) { Write-Check "OK" "ocvalidate passed."; $efiValidationPassed = $true }
             else { Write-Check "FAIL" "ocvalidate returned exit code $LASTEXITCODE." }
         } else { Write-Check "WARN" "ocvalidate was not found on PATH. XML parsing is not a substitute for OpenCore schema validation." }
     }
 } elseif ($CopyEfi) { Write-Check "FAIL" "-CopyEfi requires -EfiSource." }
 if ($CopyEfi) {
     if ([string]::IsNullOrWhiteSpace($EfiDestination)) { Write-Check "FAIL" "-CopyEfi requires -EfiDestination." }
-    elseif ($script:Failures -eq 0) {
+    elseif ($efiValidationPassed) {
         $destination = Resolve-Path -LiteralPath $EfiDestination -ErrorAction SilentlyContinue
         if (-not $destination -or -not (Test-Path -LiteralPath $destination.Path -PathType Container)) {
             Write-Check "FAIL" "EFI destination does not exist: $EfiDestination"
@@ -102,7 +118,7 @@ if ($CopyEfi) {
                 Write-Check "OK" "EFI files copied to $targetEfi"
             }
         }
-    } else { Write-Check "WARN" "EFI copy skipped because earlier checks failed." }
+    } else { Write-Check "WARN" "EFI copy skipped because config.plist validation did not pass." }
 }
 if ($PrepareStorage) {
     $varsSource = Resolve-ExistingFile -Path $OvmfVarsTemplate -Label "OVMF_VARS template"
