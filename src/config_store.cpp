@@ -3,10 +3,49 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
+
+namespace
+{
+bool parseVm(const QJsonObject &object, VmConfig *config, QString *error)
+{
+    VmConfig loaded;
+    loaded.schemaVersion = object.value(QStringLiteral("schemaVersion")).toInt(-1);
+    loaded.id = object.value(QStringLiteral("id")).toString();
+    if (loaded.id.isEmpty())
+        loaded.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    loaded.name = object.value(QStringLiteral("name")).toString();
+    loaded.cpuCores = object.value(QStringLiteral("cpuCores")).toInt(-1);
+    loaded.memoryMiB = object.value(QStringLiteral("memoryMiB")).toInt(-1);
+    loaded.diskGiB = object.value(QStringLiteral("diskGiB")).toInt(-1);
+
+    QString validationError;
+    if (!loaded.isValid(&validationError)) {
+        if (error)
+            *error = validationError;
+        return false;
+    }
+    *config = loaded;
+    return true;
+}
+
+QJsonObject toJson(const VmConfig &config)
+{
+    QJsonObject object;
+    object.insert(QStringLiteral("schemaVersion"), config.schemaVersion);
+    object.insert(QStringLiteral("id"), config.id);
+    object.insert(QStringLiteral("name"), config.name.trimmed());
+    object.insert(QStringLiteral("cpuCores"), config.cpuCores);
+    object.insert(QStringLiteral("memoryMiB"), config.memoryMiB);
+    object.insert(QStringLiteral("diskGiB"), config.diskGiB);
+    return object;
+}
+}
 
 QString ConfigStore::filePath()
 {
@@ -15,9 +54,9 @@ QString ConfigStore::filePath()
     return directory + QStringLiteral("/vm-config.json");
 }
 
-bool ConfigStore::load(VmConfig *config, QString *error)
+bool ConfigStore::loadAll(QList<VmConfig> *configs, QString *error)
 {
-    if (!config) {
+    if (!configs) {
         if (error)
             *error = QStringLiteral("Internal error: configuration target is missing.");
         return false;
@@ -43,34 +82,75 @@ bool ConfigStore::load(VmConfig *config, QString *error)
         return false;
     }
 
-    const QJsonObject object = document.object();
-    VmConfig loaded;
-    loaded.schemaVersion = object.value(QStringLiteral("schemaVersion")).toInt(-1);
-    loaded.name = object.value(QStringLiteral("name")).toString();
-    loaded.cpuCores = object.value(QStringLiteral("cpuCores")).toInt(-1);
-    loaded.memoryMiB = object.value(QStringLiteral("memoryMiB")).toInt(-1);
-    loaded.diskGiB = object.value(QStringLiteral("diskGiB")).toInt(-1);
+    const QJsonObject root = document.object();
+    QList<VmConfig> loaded;
 
-    QString validationError;
-    if (!loaded.isValid(&validationError)) {
+    // Version 1 stored one VM directly at the JSON root. Import it without
+    // discarding its settings, then persist it in the version 2 collection.
+    if (root.contains(QStringLiteral("name"))) {
+        VmConfig legacy;
+        if (!parseVm(root, &legacy, error))
+            return false;
+        loaded.append(legacy);
+        *configs = loaded;
+        return saveAll(loaded, error);
+    }
+
+    if (root.value(QStringLiteral("schemaVersion")).toInt(-1) != 2 ||
+        !root.value(QStringLiteral("vms")).isArray()) {
         if (error)
-            *error = validationError;
+            *error = QStringLiteral("Unsupported VM collection format.");
         return false;
     }
 
-    *config = loaded;
+    const QJsonArray array = root.value(QStringLiteral("vms")).toArray();
+    QSet<QString> ids;
+    QSet<QString> names;
+    for (const QJsonValue &value : array) {
+        if (!value.isObject()) {
+            if (error)
+                *error = QStringLiteral("A VM entry is not a JSON object.");
+            return false;
+        }
+        VmConfig config;
+        if (!parseVm(value.toObject(), &config, error))
+            return false;
+        const QString normalizedName = config.name.trimmed().toCaseFolded();
+        if (ids.contains(config.id) || names.contains(normalizedName)) {
+            if (error)
+                *error = QStringLiteral("VM IDs and names must be unique.");
+            return false;
+        }
+        ids.insert(config.id);
+        names.insert(normalizedName);
+        loaded.append(config);
+    }
+
+    *configs = loaded;
     if (error)
         error->clear();
     return true;
 }
 
-bool ConfigStore::save(const VmConfig &config, QString *error)
+bool ConfigStore::saveAll(const QList<VmConfig> &configs, QString *error)
 {
-    QString validationError;
-    if (!config.isValid(&validationError)) {
-        if (error)
-            *error = validationError;
-        return false;
+    QSet<QString> ids;
+    QSet<QString> names;
+    for (const VmConfig &config : configs) {
+        QString validationError;
+        if (!config.isValid(&validationError)) {
+            if (error)
+                *error = validationError;
+            return false;
+        }
+        const QString normalizedName = config.name.trimmed().toCaseFolded();
+        if (ids.contains(config.id) || names.contains(normalizedName)) {
+            if (error)
+                *error = QStringLiteral("VM IDs and names must be unique.");
+            return false;
+        }
+        ids.insert(config.id);
+        names.insert(normalizedName);
     }
 
     const QString path = filePath();
@@ -81,12 +161,13 @@ bool ConfigStore::save(const VmConfig &config, QString *error)
         return false;
     }
 
-    QJsonObject object;
-    object.insert(QStringLiteral("schemaVersion"), config.schemaVersion);
-    object.insert(QStringLiteral("name"), config.name.trimmed());
-    object.insert(QStringLiteral("cpuCores"), config.cpuCores);
-    object.insert(QStringLiteral("memoryMiB"), config.memoryMiB);
-    object.insert(QStringLiteral("diskGiB"), config.diskGiB);
+    QJsonArray array;
+    for (const VmConfig &config : configs)
+        array.append(toJson(config));
+
+    QJsonObject root;
+    root.insert(QStringLiteral("schemaVersion"), 2);
+    root.insert(QStringLiteral("vms"), array);
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
@@ -94,8 +175,7 @@ bool ConfigStore::save(const VmConfig &config, QString *error)
             *error = file.errorString();
         return false;
     }
-
-    file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
+    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
     if (!file.commit()) {
         if (error)
             *error = file.errorString();
@@ -105,4 +185,28 @@ bool ConfigStore::save(const VmConfig &config, QString *error)
     if (error)
         error->clear();
     return true;
+}
+
+bool ConfigStore::load(VmConfig *config, QString *error)
+{
+    if (!config) {
+        if (error)
+            *error = QStringLiteral("Internal error: configuration target is missing.");
+        return false;
+    }
+    QList<VmConfig> configs;
+    if (!loadAll(&configs, error))
+        return false;
+    if (configs.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("No VM configuration has been saved yet.");
+        return false;
+    }
+    *config = configs.first();
+    return true;
+}
+
+bool ConfigStore::save(const VmConfig &config, QString *error)
+{
+    return saveAll({config}, error);
 }
