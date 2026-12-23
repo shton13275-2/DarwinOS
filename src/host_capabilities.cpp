@@ -37,20 +37,16 @@ QString HostCapabilities::summary() const
     QString result = QStringLiteral("Host: %1 (%2)")
                          .arg(operatingSystem, architecture);
     if (!isWindows) {
-        result += QStringLiteral("
-Windows-specific virtualization checks are unavailable.");
+        result += QStringLiteral("\nWindows-specific virtualization checks are unavailable.");
         return result;
     }
-    result += QStringLiteral("
-Firmware virtualization: %1")
+    result += QStringLiteral("\nFirmware virtualization: %1")
                   .arg(firmwareVirtualizationEnabled
                            ? QStringLiteral("enabled")
                            : QStringLiteral("not detected"));
-    result += QStringLiteral("
-Hypervisor currently active: %1")
+    result += QStringLiteral("\nHypervisor currently active: %1")
                   .arg(hypervisorPresent ? QStringLiteral("yes") : QStringLiteral("no"));
     result += QStringLiteral(
-        "
-Note: this does not confirm that Windows Hypervisor Platform is installed.");
+        "\nNote: this does not confirm that Windows Hypervisor Platform is installed.");
     return result;
 }
