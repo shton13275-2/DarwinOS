@@ -217,9 +217,9 @@ QString HostCapabilities::summary() const
                                              : QStringLiteral("not detected"));
         if (!qemuCpuHelp.isEmpty()) {
             const QStringList cpuHelpLines =
-                qemuCpuHelp.split(QLatin1Char('\\n'), Qt::SkipEmptyParts);
+                qemuCpuHelp.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
             result += QStringLiteral("\nQEMU CPU model list (first 12 lines):\n%1")
-                          .arg(cpuHelpLines.mid(0, 12).join(QLatin1Char('\\n')));
+                          .arg(cpuHelpLines.mid(0, 12).join(QLatin1Char('\n')));
         } else {
             result += QStringLiteral("\nQEMU CPU model list: unavailable");
         }
