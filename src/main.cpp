@@ -1,5 +1,6 @@
 #include "config_store.h"
 #include "virtualization_backend.h"
+#include "qemu_backend.h"
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
 
@@ -157,7 +158,7 @@ int main(int argc, char *argv[])
     runtimeButtons->addWidget(stopButton);
     layout->addLayout(runtimeButtons);
 
-    UnavailableBackend backend;
+    QemuBackend backend;
     VmLifecycleController lifecycle(&backend, &window);
 
     QList<VmConfig> configs;
@@ -368,8 +369,14 @@ int main(int argc, char *argv[])
     // process startup cannot freeze the launcher.
     auto *hostWatcher = new QFutureWatcher<HostCapabilities>(&window);
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
-                     &window, [hostWatcher, hostStatus] {
-        hostStatus->setText(hostWatcher->result().summary());
+                     &window, [hostWatcher, hostStatus, &backend] {
+        const HostCapabilities capabilities = hostWatcher->result();
+        const bool whpxReady = capabilities.isWindows &&
+            capabilities.qemuWHPXSupported &&
+            capabilities.whpxFeatureState == WHPXFeatureState::Enabled;
+        backend.setAccelerator(whpxReady ? QStringLiteral("whpx")
+                                         : QStringLiteral("tcg"));
+        hostStatus->setText(capabilities.summary());
         hostWatcher->deleteLater();
     });
     hostWatcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
