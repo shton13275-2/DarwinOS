@@ -17,6 +17,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  setup-automation-test:
+    name: Setup Automation Tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Test PowerShell setup automation
+        shell: pwsh
+        run: ./tests/setup-automation.tests.ps1
+
   build:
     runs-on: windows-latest
     steps:
