@@ -18,7 +18,7 @@ mkdir -p "$boot_image_dir"
 
 # Require an actual UEFI El Torito entry, not merely an incidental EFI string.
 xorriso -indev "$iso_path" -report_el_torito plain > "$report_path"
-if ! grep -Eiq 'El Torito image[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI([[:space:]]|$)' "$report_path"; then
+if ! grep -Eiq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI([[:space:]]|$)' "$report_path"; then
   echo "No UEFI El Torito boot image was found." >&2
   cat "$report_path" >&2
   exit 1
