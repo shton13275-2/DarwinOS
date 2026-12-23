@@ -1,9 +1,11 @@
 #include "config_store.h"
 #include "virtualization_backend.h"
 #include "vm_lifecycle_controller.h"
+#include "host_capabilities.h"
 
 #include <QApplication>
 #include <QDialog>
+#include <QFutureWatcher>
 #include <QFormLayout>
 #include <QFont>
 #include <QHBoxLayout>
@@ -17,6 +19,8 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
+
+#include <QtConcurrent/QtConcurrentRun>
 
 namespace
 {
@@ -120,6 +124,8 @@ int main(int argc, char *argv[])
 
     auto *subtitle = new QLabel(
         QStringLiteral("Manage virtual machine configurations"), central);
+    auto *hostStatus = new QLabel(QStringLiteral("Checking host capabilities..."), central);
+    hostStatus->setWordWrap(true);
     auto *vmList = new QListWidget(central);
     vmList->setMinimumHeight(180);
     auto *status = new QLabel(central);
@@ -142,6 +148,7 @@ int main(int argc, char *argv[])
 
     layout->addWidget(title);
     layout->addWidget(subtitle);
+    layout->addWidget(hostStatus);
     layout->addWidget(vmList, 1);
     layout->addLayout(manageButtons);
     layout->addWidget(status);
@@ -356,5 +363,16 @@ int main(int argc, char *argv[])
     )");
 
     window.show();
+
+    // Run external QEMU probes off the GUI thread so a slow executable or
+    // process startup cannot freeze the launcher.
+    auto *hostWatcher = new QFutureWatcher<HostCapabilities>(&window);
+    QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
+                     &window, [hostWatcher, hostStatus] {
+        hostStatus->setText(hostWatcher->result().summary());
+        hostWatcher->deleteLater();
+    });
+    hostWatcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
+
     return app.exec();
 }
