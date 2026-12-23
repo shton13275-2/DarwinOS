@@ -2,6 +2,7 @@ name: Standalone Linux Image (Manual)
 # Keep this workflow on main so push-based CI can validate the feature-branch pipeline.
 # The pipeline source is checked out separately so fixes on the source branch are tested.
 # EFI bootloader validation checks the El Torito image; OVMF verifies actual boot.
+# Source branch fixes are picked up by the manual/push validation run.
 
 on:
   push:
