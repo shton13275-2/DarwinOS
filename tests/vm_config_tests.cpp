@@ -115,6 +115,8 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("stdio")));
         QVERIFY(args.contains(QStringLiteral("-display")));
         QCOMPARE(args.at(args.indexOf(QStringLiteral("-display")) + 1), QStringLiteral("none"));
+        QVERIFY(!args.contains(QStringLiteral("-netdev")));
+        QVERIFY(!args.contains(QStringLiteral("e1000-82545em,netdev=net0")));
     }
 
     void qemuBootAssetsAreAddedToArguments()
