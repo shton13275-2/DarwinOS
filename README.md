@@ -16,6 +16,7 @@ DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS 
 - DISM による Windows WHPX オプション機能の読み取り専用状態確認（有効・無効・不明）
 - QEMU プロセスの非同期起動・QMP 接続・停止（ゲスト OS の起動とは区別）
 - OVMF / OpenCore / system qcow2 の接続と、任意の macOS インストーラー ISO の CD-ROM 接続
+- ブート資産設定時のQEMU画面表示、標準VGA、USBキーボード・ポインター
 - VM ごとの OVMF variables ファイルと sparse qcow2 ディスクの準備
 - Qt Test / CTest による自動テスト
 - GitHub Actions による Windows ビルド・テスト
