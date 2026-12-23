@@ -56,8 +56,10 @@ bool VmLifecycleController::start(const VmConfig &config, QString *error)
         if (error) *error = QStringLiteral("This VM already has an active operation or is running.");
         return false;
     }
-    if (m_backend->state(config.id) == VmRuntimeState::Running) {
-        if (error) *error = QStringLiteral("The backend reports that this VM is already running.");
+    const VmRuntimeState backendState = m_backend->state(config.id);
+    if (backendState != VmRuntimeState::Stopped) {
+        if (error) *error = QStringLiteral(
+            "The backend must confirm that this VM is stopped before it can be started.");
         return false;
     }
     return beginOperation(config, false, error);
