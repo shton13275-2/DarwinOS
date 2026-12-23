@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 
 enum class WHPXFeatureState
 {
@@ -26,6 +27,7 @@ struct HostCapabilities
     WHPXFeatureState whpxFeatureState = WHPXFeatureState::Unknown;
     QString qemuExecutable;
     QString qemuVersion;
+    QString qemuCpuHelp;
     bool qemuAvailable = false;
     bool qemuWHPXSupported = false;
 
