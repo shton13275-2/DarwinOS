@@ -29,11 +29,12 @@
 
 ## Milestone 0.5 — Runtime lifecycle
 - [x] Define the state machine, conflict rules, logging requirements, and crash-recovery policy in [runtime-lifecycle.md](runtime-lifecycle.md).
-- [ ] Add runtime snapshot model and versioned persistence.
+- [x] Add runtime snapshot model and versioned persistence with conservative crash recovery.
+- [x] Add tests for active-state recovery and bounded log storage.
 - [ ] Add lifecycle coordinator with per-VM operation locking.
 - [ ] Add asynchronous backend completion and operation IDs.
-- [ ] Add bounded timestamped logs to the UI.
-- [ ] Add fake-backend tests for success, failure, duplicate requests, stale completions, and restart recovery.
+- [ ] Connect runtime records and bounded timestamped logs to the UI.
+- [ ] Add fake-backend tests for success, failure, duplicate requests, and stale completions.
 
 ## Milestone 0.6 — Real backend integration
 - [ ] Confirm a supported host OS and hardware environment.
