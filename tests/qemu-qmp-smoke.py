@@ -105,9 +105,9 @@ def main():
             passed("qmp-capabilities", "QMP capabilities negotiated")
 
             status = send_command(connection, "query-status", 2).get("return", {})
-            if status.get("status") != "paused":
-                raise RuntimeError(f"Expected paused QEMU state with -S; got: {status}")
-            passed("qemu-status", "query-status reports paused")
+            if status.get("status") not in ("paused", "prelaunch") or status.get("running", False):
+                raise RuntimeError(f"Expected QEMU to remain stopped with -S; got: {status}")
+            passed("qemu-status", f"query-status reports stopped state: {status.get('status')}")
 
             send_command(connection, "quit", 3)
             process.wait(timeout=10)
