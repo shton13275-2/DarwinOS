@@ -53,7 +53,7 @@
 - [x] Add guided per-VM preparation of writable OVMF variables and a sparse qcow2 system disk.
 - [x] Choose the baseline SMC architecture: rely on VirtualSMC in the supplied OpenCore environment and do not add QEMU `isa-applesmc` by default.
 - [ ] Verify the supplied VirtualSMC/Lilu configuration and SMC behavior against the selected macOS release on a Windows host.
-- [ ] Record the target Intel CPU generation and QEMU version, then validate a stable guest CPU model/feature profile for WHPX and TCG.
+- [x] Set an initial named guest CPU profile (`Haswell-noTSX`) instead of the unrestricted `max` profile.\n- [ ] Verify that the installed QEMU build exposes this model and can start it with WHPX and TCG on the target host.
 - [ ] Verify OpenCore actually boots on the target host and reaches its picker.
 - [ ] Verify the installer ISO boots and displays the macOS installer.
 - [ ] Verify macOS installation and first boot on the target host.
