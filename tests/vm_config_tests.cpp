@@ -896,6 +896,8 @@ private slots:
         const QString summary = host.summary();
         QVERIFY(summary.contains(QStringLiteral("KVM device (/dev/kvm): accessible")));
         QVERIFY(summary.contains(QStringLiteral("KVM support in QEMU build: yes")));
+        QVERIFY(!summary.contains(QStringLiteral("WHPX Windows optional feature")));
+        QVERIFY(!summary.contains(QStringLiteral("Windows-visible CPU features")));
     }
 
     void hostCapabilitySummaryReportsIndependentWHPXSignals()
