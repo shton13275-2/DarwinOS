@@ -3,8 +3,8 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QFileInfo>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
@@ -26,17 +26,16 @@ private slots:
     {
         const VmConfig config;
         QString error;
-
         QVERIFY2(config.isValid(&error), qPrintable(error));
         QCOMPARE(config.schemaVersion, 1);
         QCOMPARE(config.name, QStringLiteral("macOS VM"));
+        QVERIFY(!config.id.isEmpty());
     }
 
     void rejectsInvalidValues()
     {
         VmConfig config;
         QString error;
-
         config.name = QStringLiteral("   ");
         QVERIFY(!config.isValid(&error));
         QVERIFY(!error.isEmpty());
@@ -44,15 +43,12 @@ private slots:
         config = VmConfig{};
         config.cpuCores = 0;
         QVERIFY(!config.isValid(&error));
-
         config = VmConfig{};
         config.memoryMiB = 512;
         QVERIFY(!config.isValid(&error));
-
         config = VmConfig{};
         config.diskGiB = 8;
         QVERIFY(!config.isValid(&error));
-
         config = VmConfig{};
         config.schemaVersion = 99;
         QVERIFY(!config.isValid(&error));
@@ -68,9 +64,9 @@ private slots:
 
         QString error;
         QVERIFY2(ConfigStore::save(expected, &error), qPrintable(error));
-
         VmConfig actual;
         QVERIFY2(ConfigStore::load(&actual, &error), qPrintable(error));
+        QCOMPARE(actual.id, expected.id);
         QCOMPARE(actual.schemaVersion, expected.schemaVersion);
         QCOMPARE(actual.name, expected.name);
         QCOMPARE(actual.cpuCores, expected.cpuCores);
@@ -78,11 +74,73 @@ private slots:
         QCOMPARE(actual.diskGiB, expected.diskGiB);
     }
 
+    void savesAndLoadsMultipleVMs()
+    {
+        VmConfig first;
+        first.name = QStringLiteral("Development VM");
+        VmConfig second;
+        second.name = QStringLiteral("Test VM");
+        second.memoryMiB = 4096;
+
+        QString error;
+        QVERIFY2(ConfigStore::saveAll({first, second}, &error), qPrintable(error));
+
+        QList<VmConfig> loaded;
+        QVERIFY2(ConfigStore::loadAll(&loaded, &error), qPrintable(error));
+        QCOMPARE(loaded.size(), 2);
+        QCOMPARE(loaded.at(0).id, first.id);
+        QCOMPARE(loaded.at(0).name, first.name);
+        QCOMPARE(loaded.at(1).id, second.id);
+        QCOMPARE(loaded.at(1).memoryMiB, 4096);
+    }
+
+    void rejectsDuplicateVmNames()
+    {
+        VmConfig first;
+        first.name = QStringLiteral("Same Name");
+        VmConfig second;
+        second.name = QStringLiteral("same name");
+
+        QString error;
+        QVERIFY(!ConfigStore::saveAll({first, second}, &error));
+        QVERIFY(!error.isEmpty());
+    }
+
+    void migratesLegacySingleVmFile()
+    {
+        const QString path = ConfigStore::filePath();
+        const QFileInfo info(path);
+        QVERIFY(QDir().mkpath(info.absolutePath()));
+
+        QJsonObject legacy;
+        legacy.insert(QStringLiteral("schemaVersion"), 1);
+        legacy.insert(QStringLiteral("name"), QStringLiteral("Old VM"));
+        legacy.insert(QStringLiteral("cpuCores"), 3);
+        legacy.insert(QStringLiteral("memoryMiB"), 6144);
+        legacy.insert(QStringLiteral("diskGiB"), 80);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QJsonDocument(legacy).toJson());
+        file.close();
+
+        QList<VmConfig> loaded;
+        QString error;
+        QVERIFY2(ConfigStore::loadAll(&loaded, &error), qPrintable(error));
+        QCOMPARE(loaded.size(), 1);
+        QCOMPARE(loaded.first().name, QStringLiteral("Old VM"));
+        QCOMPARE(loaded.first().cpuCores, 3);
+
+        QFile migrated(path);
+        QVERIFY(migrated.open(QIODevice::ReadOnly));
+        const QJsonObject root = QJsonDocument::fromJson(migrated.readAll()).object();
+        QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 2);
+        QVERIFY(root.value(QStringLiteral("vms")).isArray());
+    }
+
     void refusesToSaveInvalidConfiguration()
     {
         VmConfig invalid;
         invalid.cpuCores = 0;
-
         QString error;
         QVERIFY(!ConfigStore::save(invalid, &error));
         QVERIFY(!error.isEmpty());
@@ -99,11 +157,10 @@ private slots:
         file.write("{ this is not valid JSON");
         file.close();
 
-        VmConfig config;
+        QList<VmConfig> configs;
         QString error;
-        QVERIFY(!ConfigStore::load(&config, &error));
+        QVERIFY(!ConfigStore::loadAll(&configs, &error));
         QVERIFY(!error.isEmpty());
-
         file.remove();
     }
 };
