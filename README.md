@@ -11,7 +11,7 @@ DarwinOS Lite は、対応した環境での macOS 利用を将来的に調査�
 - バージョン付き JSON 保存（schemaVersion 2）
 - 旧単一 VM 設定から複数 VM 形式への自動移行
 - 仮想化バックエンド共通インターフェース
-- ホスト OS・CPU アーキテクチャ・ファームウェア仮想化・稼働中ハイパーバイザーの診断表示
+- ホスト OS・CPU アーキテクチャ・Windows から利用可能な CPU 仮想化機能の診断表示
 - 未対応バックエンドでは Start/Stop を失敗として返し、起動したと誤表示しない
 - Qt Test / CTest による自動テスト
 - GitHub Actions による Windows ビルド・テスト
