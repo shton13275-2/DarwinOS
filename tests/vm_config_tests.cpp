@@ -135,6 +135,42 @@ private slots:
         QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=3")));
     }
 
+    void qemuInstallerIsoIsOptionalAndValidatedWhenProvided()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto makeFile = [&directory](const QString &name) {
+            const QString path = directory.filePath(name);
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly))
+                return QString();
+            file.write("test");
+            file.close();
+            return path;
+        };
+
+        QemuBootAssets assets;
+        assets.ovmfCode = makeFile(QStringLiteral("OVMF_CODE.fd"));
+        assets.ovmfVars = makeFile(QStringLiteral("OVMF_VARS.fd"));
+        assets.openCoreDisk = makeFile(QStringLiteral("OpenCore.raw"));
+        assets.systemDisk = makeFile(QStringLiteral("system.qcow2"));
+        QVERIFY(!assets.ovmfCode.isEmpty());
+        QVERIFY(!assets.ovmfVars.isEmpty());
+        QVERIFY(!assets.openCoreDisk.isEmpty());
+        QVERIFY(!assets.systemDisk.isEmpty());
+
+        QString reason;
+        QVERIFY2(assets.isValid(&reason), qPrintable(reason));
+        VmConfig config;
+        QStringList args = QemuBackend::buildArguments(config, QStringLiteral("tcg"), assets);
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")));
+        QVERIFY(!args.contains(QStringLiteral("ide-cd,bus=sata.1,drive=installer,bootindex=2")));
+
+        assets.installerIso = directory.filePath(QStringLiteral("missing-installer.iso"));
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("Installer ISO")));
+    }
+
     void qemuBootAssetsRejectMissingFiles()
     {
         QemuBootAssets assets;
