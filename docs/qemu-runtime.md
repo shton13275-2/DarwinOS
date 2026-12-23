@@ -16,7 +16,7 @@ The OVMF variables file must be a per-VM writable copy, not the shared firmware 
 
 The asset provisioner can copy an OVMF variables template into a VM-specific writable file. It creates the parent directory, writes through a temporary file, and refuses to overwrite an existing VM variables file. Each VM must receive its own copy; do not point multiple VMs at one writable variables file.
 
-The provisioner can also invoke `qemu-img create -f qcow2` asynchronously to create a sparse system disk. The requested size is constrained to 16–4096 GiB. It creates the image under a temporary name and publishes it only after qemu-img succeeds, refusing to replace an existing destination. The application still needs to collect the firmware template, qemu-img path, VM directory, and disk size and persist the resulting per-VM paths before this provisioning flow can be exposed in the manager UI.
+The provisioner can also invoke `qemu-img create -f qcow2` asynchronously to create a sparse system disk. The requested size is constrained to 16–4096 GiB. It creates the image under a temporary name and publishes it only after qemu-img succeeds, refusing to replace an existing destination. The VM Settings dialog now exposes a “Prepare storage” action. It collects the OVMF variables template and qemu-img executable, creates the per-VM variables copy and sparse system disk, and fills their paths into the dialog. The user must still save the VM settings to persist those paths.
 
 
 ## Per-VM configuration and launcher integration
@@ -25,7 +25,7 @@ Each VM configuration now persists its own four boot asset paths: OVMF code, wri
 
 Existing configuration files remain compatible: missing boot-asset fields load as empty paths, preserving the original headless QMP diagnostic mode. A partially configured set is rejected with a specific missing-file error instead of starting with an incomplete firmware layout.
 
-The provisioner is currently a reusable backend utility; the settings dialog selects already-created assets. A guided "create VM storage" workflow that automatically invokes the provisioner and discovers/downloads firmware and OpenCore is still pending.
+The settings dialog can prepare the writable OVMF variables file and system qcow2 disk for the selected VM. OVMF code, OpenCore media, and the installer ISO remain user-selected assets; automatic downloading or building of firmware/OpenCore is intentionally not part of this workflow.
 
 
 ## Installer media and graphical guest display (Milestone 0.9)
