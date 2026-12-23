@@ -2,6 +2,7 @@
 #include "vm_config.h"
 #include "virtualization_backend.h"
 #include "runtime_state.h"
+#include "vm_lifecycle_controller.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -158,13 +159,16 @@ private slots:
         QVERIFY(!reason.isEmpty());
         QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
 
-        const BackendResult startResult = backend.start(config);
+        BackendResult startResult;
+        backend.startAsync(config, [&](const BackendResult &result) { startResult = result; });
         QVERIFY(!startResult.success);
         QVERIFY(!startResult.message.isEmpty());
         QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
 
-        const BackendResult stopResult = backend.stop(config.id);
+        BackendResult stopResult;
+        backend.stopAsync(config.id, [&](const BackendResult &result) { stopResult = result; });
         QVERIFY(!stopResult.success);
+        QVERIFY(!stopResult.message.isEmpty());
         QCOMPARE(backend.state(config.id), VmRuntimeState::Unsupported);
     }
 
