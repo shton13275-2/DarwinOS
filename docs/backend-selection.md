@@ -41,16 +41,16 @@ Keep `VirtualizationBackend` independent of the selected hypervisor. A future QE
 7. Never claim a guest is stopped until the backend has verified the QEMU process is no longer active.
 8. Keep backend logs bounded and redact secrets or sensitive paths where appropriate.
 
-This is a design outline only; no QEMU process integration is implemented yet.
+The process-level implementation is tracked in [qemu-runtime.md](qemu-runtime.md). Boot-media and actual guest-boot support remain future work.
 
 ## Required implementation gates
 
 - [x] Confirm the intended guest OS for the first real-VM milestone: macOS.
 - [x] Set the initial host target: Windows 11 x86-64.
-- [ ] Detect Windows Hypervisor Platform availability.
-- [ ] Detect QEMU installation and version.
+- [x] Detect Windows Hypervisor Platform availability.
+- [x] Detect QEMU installation and version.
 - [ ] Confirm the actual host CPU, Windows edition, RAM, and free storage.
-- [ ] Implement QEMU process and QMP lifecycle integration.
+- [x] Implement process-level QEMU and QMP lifecycle integration (guest boot remains unverified).
 - [ ] Verify macOS boot compatibility on the target host and selected QEMU machine configuration.
 
 ## Current recommendation
