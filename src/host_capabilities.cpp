@@ -112,6 +112,20 @@ HostCapabilities HostCapabilities::detect()
                                  QSysInfo::kernelVersion();
     result.architecture = QSysInfo::currentCpuArchitecture();
 
+#ifdef Q_OS_LINUX
+    // Read the Linux kernel's normalized CPU model label for diagnostics.
+    QFile cpuInfo(QStringLiteral("/proc/cpuinfo"));
+    if (cpuInfo.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!cpuInfo.atEnd()) {
+            const QByteArray line = cpuInfo.readLine();
+            if (line.startsWith("model name")) {
+                result.cpuModel = QString::fromLocal8Bit(line.mid(line.indexOf(':') + 1)).trimmed();
+                break;
+            }
+        }
+    }
+#endif
+
 #ifdef Q_OS_WIN
     result.cpuModel = detectCpuModel();
 #if defined(_M_X64) || defined(_M_IX86)
@@ -200,38 +214,38 @@ QString HostCapabilities::summary() const
 
     result += QStringLiteral("\nCPU model: %1")
                   .arg(cpuModel.isEmpty() ? QStringLiteral("unavailable") : cpuModel);
-    if (cpuFeatureProbeAvailable) {
-        const auto availability = [](bool available) {
-            return available ? QStringLiteral("available")
-                             : QStringLiteral("not exposed to Windows");
-        };
-        result += QStringLiteral("\nWindows-visible CPU features: SSE4.2=%1, AVX=%2, AVX2=%3")
-                      .arg(availability(cpuSse42),
-                           availability(cpuAvx),
-                           availability(cpuAvx2));
-    } else {
-        result += QStringLiteral("\nWindows-visible CPU features: unknown");
-    }
     if (isWindows) {
+        if (cpuFeatureProbeAvailable) {
+            const auto availability = [](bool available) {
+                return available ? QStringLiteral("available")
+                                 : QStringLiteral("not exposed to Windows");
+            };
+            result += QStringLiteral("\nWindows-visible CPU features: SSE4.2=%1, AVX=%2, AVX2=%3")
+                          .arg(availability(cpuSse42),
+                               availability(cpuAvx),
+                               availability(cpuAvx2));
+        } else {
+            result += QStringLiteral("\nWindows-visible CPU features: unknown");
+        }
         result += QStringLiteral("\nCPU virtualization available to Windows: %1")
                       .arg(virtualizationAvailableToWindows
                                ? QStringLiteral("yes")
                                : QStringLiteral("not detected"));
-    } else {
-        result += QStringLiteral("\nWindows-specific virtualization checks are unavailable.");
-    }
 
-    result += QStringLiteral("\nWHPX Windows optional feature: ");
-    switch (whpxFeatureState) {
-    case WHPXFeatureState::Enabled:
-        result += QStringLiteral("enabled");
-        break;
-    case WHPXFeatureState::Disabled:
-        result += QStringLiteral("disabled");
-        break;
-    case WHPXFeatureState::Unknown:
-        result += QStringLiteral("unknown (query unavailable or inconclusive)");
-        break;
+        result += QStringLiteral("\nWHPX Windows optional feature: ");
+        switch (whpxFeatureState) {
+        case WHPXFeatureState::Enabled:
+            result += QStringLiteral("enabled");
+            break;
+        case WHPXFeatureState::Disabled:
+            result += QStringLiteral("disabled");
+            break;
+        case WHPXFeatureState::Unknown:
+            result += QStringLiteral("unknown (query unavailable or inconclusive)");
+            break;
+        }
+    } else if (isLinux) {
+        result += QStringLiteral("\nLinux CPU feature details: not yet enumerated");
     }
 
     if (isLinux) {
@@ -244,9 +258,11 @@ QString HostCapabilities::summary() const
     if (qemuAvailable) {
         result += qemuVersion;
         result += QStringLiteral("\nQEMU executable: %1").arg(qemuExecutable);
+        if (isWindows) {
         result += QStringLiteral("\nWHPX support in QEMU build: %1")
                       .arg(qemuWHPXSupported ? QStringLiteral("yes")
                                              : QStringLiteral("not detected"));
+        }
         if (isLinux) {
             result += QStringLiteral("\nKVM support in QEMU build: %1")
                           .arg(qemuKvmSupported ? QStringLiteral("yes")
