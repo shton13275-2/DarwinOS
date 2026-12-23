@@ -489,6 +489,11 @@ private slots:
         const QString summary = host.summary();
         QVERIFY(summary.contains(QStringLiteral("Host:")));
         QVERIFY(summary.contains(host.architecture));
+        QVERIFY(summary.contains(QStringLiteral("QEMU:")));
+        QVERIFY(summary.contains(QStringLiteral("WHPX support in QEMU build:")) ||
+                summary.contains(QStringLiteral("qemu-system-x86_64 not found")));
+        QVERIFY(summary.contains(QStringLiteral(
+            "WHPX Windows optional-feature state is not checked")));
         if (host.isWindows) {
             QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows:")));
         }
