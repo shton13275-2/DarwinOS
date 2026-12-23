@@ -42,7 +42,7 @@
 - [x] Research candidate backends and document host/guest and licensing constraints in [backend-selection.md](backend-selection.md).
 - [ ] Confirm a supported host OS and hardware environment.
 - [ ] Select an existing virtualization backend suitable for that host.
-- [x] Add initial host capability detection (OS, architecture, firmware virtualization, active hypervisor).
+- [x] Add initial host capability detection (OS, architecture, Windows-visible CPU virtualization capability).
 - [ ] Detect Windows optional-feature availability and add actionable setup errors.
 - [ ] Add VM boot media and storage configuration only when required by the selected backend.
 - [ ] Verify start, stop, and guest shutdown on a real host.
