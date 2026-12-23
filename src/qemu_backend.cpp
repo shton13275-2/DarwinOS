@@ -67,7 +67,7 @@ QString QemuBackend::formatProcessExitDiagnostic(int exitCode, QProcess::ExitSta
                                                            : QStringLiteral("crash"));
  const QString details = standardError.trimmed();
  if (!details.isEmpty())
-  message += QStringLiteral("\\nQEMU stderr:\\n%1").arg(details.left(2000));
+  message += QStringLiteral("\nQEMU stderr:\n%1").arg(details.left(2000));
  return message;
 }
 QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a){return buildArguments(c,a,QemuBootAssets{});}
