@@ -42,7 +42,7 @@ References:
 4. Ensure `EFI\OC\Drivers` contains a compatible HFS+ driver (commonly `HfsPlus.efi`) and that the driver is enabled in `config.plist`. The Recovery DMG may not load without HFS+ support.
 5. Add a VirtualSMC setup compatible with the target macOS version to the OpenCore configuration. DarwinOS does not add a second QEMU AppleSMC device.
 
-## 4. Create a 2 GB VHDX using Windows DiskPart
+## 4. Create a 4 GB VHDX using Windows DiskPart
 
 Back up any important files first. The commands below create a new VHDX file; they do not format your Windows system disk. Run Command Prompt as Administrator and adjust the output path if needed.
 
@@ -55,11 +55,11 @@ diskpart
 Then enter these commands one at a time:
 
 ```text
-create vdisk file="C:\DarwinOS\OpenCore-Recovery.vhdx" maximum=2048 type=expandable
+create vdisk file="C:\DarwinOS\OpenCore-Recovery.vhdx" maximum=4096 type=expandable
 select vdisk file="C:\DarwinOS\OpenCore-Recovery.vhdx"
 attach vdisk
 convert gpt
-create partition efi size=512
+create partition efi size=3500
 format fs=fat32 quick label=OCRECOVERY
 assign letter=R
 exit
