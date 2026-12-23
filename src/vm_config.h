@@ -1,10 +1,12 @@
 #pragma once
 
 #include <QString>
+#include <QUuid>
 
 struct VmConfig
 {
     int schemaVersion = 1;
+    QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString name = QStringLiteral("macOS VM");
     int cpuCores = 4;
     int memoryMiB = 8192;
@@ -12,4 +14,3 @@ struct VmConfig
 
     bool isValid(QString *error = nullptr) const;
 };
-
