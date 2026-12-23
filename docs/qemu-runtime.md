@@ -7,7 +7,7 @@ Important: this first milestone starts a minimal headless machine with no disk, 
 
 ## UEFI boot assets (Milestone 0.8)
 
-The QEMU backend can optionally receive four explicit boot assets: read-only OVMF code, writable OVMF variables, a raw OpenCore EFI disk image, and a writable qcow2 macOS system disk. When all four paths are supplied, the backend validates that each is an existing file before starting QEMU and attaches them as pflash plus two SATA disks. The OpenCore disk is first in boot order. With no boot assets configured, the original minimal headless QMP smoke-test mode remains unchanged.
+The QEMU backend can optionally receive four explicit boot assets: read-only OVMF code, writable OVMF variables, a raw OpenCore EFI disk image, and a writable qcow2 macOS system disk. When all four paths are supplied, the backend validates that each is an existing file before starting QEMU and attaches them as pflash plus SATA devices. The OpenCore disk is first in boot order. When boot assets are configured, QEMU uses its default graphical display backend with standard VGA so the OpenCore picker and installer UI can be visible; the no-assets QMP smoke-test mode remains headless. With no boot assets configured, the original minimal headless QMP smoke-test mode remains unchanged.
 
 The OVMF variables file must be a per-VM writable copy, not the shared firmware template. This milestone does not download firmware, create disk images, install OpenCore, configure Apple-specific devices, or claim that macOS boots; those are separate setup and compatibility tasks.
 
@@ -26,3 +26,8 @@ Each VM configuration now persists its own four boot asset paths: OVMF code, wri
 Existing configuration files remain compatible: missing boot-asset fields load as empty paths, preserving the original headless QMP diagnostic mode. A partially configured set is rejected with a specific missing-file error instead of starting with an incomplete firmware layout.
 
 The provisioner is currently a reusable backend utility; the settings dialog selects already-created assets. A guided "create VM storage" workflow that automatically invokes the provisioner and discovers/downloads firmware and OpenCore is still pending.
+
+
+## Installer media and graphical guest display (Milestone 0.9)
+
+An optional installer ISO path is persisted per VM and attached as a read-only SATA CD-ROM. Its boot index follows OpenCore and precedes the writable system disk. A configured boot-asset set uses `-display default -vga std` to expose the guest framebuffer in a separate QEMU window; the minimal no-assets process smoke test remains `-display none`. The selected QEMU build must include a working display backend. This is only display and media wiring: OpenCore picker visibility, installer boot, and macOS installation still require host-side verification.
