@@ -65,8 +65,12 @@ bool VmLifecycleController::start(const VmConfig &config, QString *error)
 
 bool VmLifecycleController::stop(const QString &vmId, QString *error)
 {
-    if (!m_backend || !m_backend->isAvailable(error))
+    QString reason;
+    if (!m_backend || !m_backend->isAvailable(&reason)) {
+        if (error) *error = reason.isEmpty()
+            ? QStringLiteral("No virtualization backend is available.") : reason;
         return false;
+    }
     if (m_pending.contains(vmId)) {
         if (error) *error = QStringLiteral("This VM already has an operation in progress.");
         return false;
@@ -76,12 +80,15 @@ bool VmLifecycleController::stop(const QString &vmId, QString *error)
         if (error) *error = QStringLiteral("The VM is not known to be running.");
         return false;
     }
-    VmConfig config;\n    config.id = vmId;\n    return beginOperation(config, true, error);
+    VmConfig config;
+    config.id = vmId;
+    return beginOperation(config, true, error);
 }
 
-bool VmLifecycleController::beginOperation(const QString &vmId, bool stopping,
+bool VmLifecycleController::beginOperation(const VmConfig &config, bool stopping,
                                            QString *error)
 {
+    const QString vmId = config.id;
     const quint64 operationId = m_nextOperationId++;
     m_pending.insert(vmId, PendingOperation{operationId, stopping});
     setRecordState(vmId, stopping ? VmRuntimeState::Stopping
@@ -101,12 +108,9 @@ bool VmLifecycleController::beginOperation(const QString &vmId, bool stopping,
 
     if (stopping)
         m_backend->stopAsync(vmId, completion);
-    else {
-        // The config is passed by value to keep its lifetime independent of the caller.
-        VmConfig config;
-        config.id = vmId;
+    else
         m_backend->startAsync(config, completion);
-    }
+
     if (error) error->clear();
     return true;
 }
