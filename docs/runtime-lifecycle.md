@@ -40,7 +40,7 @@ Persist only diagnostic metadata: VM ID, last observed state, last transition ti
 - [ ] Add lifecycle coordinator with per-VM operation locking.
 - [ ] Add asynchronous backend completion and operation IDs.
 - [ ] Add bounded timestamped logs to the UI.
-- [ ] Add fake-backend tests for success, failure, duplicate requests, stale completions, and restart recovery.
+- [x] Add fake-backend tests for success, failure, duplicate requests, stale completions, and restart recovery.
 - [ ] Connect a real backend only after a supported host and its required executable/API are confirmed.
 
 ## Out of scope
