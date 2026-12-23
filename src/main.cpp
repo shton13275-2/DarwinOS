@@ -1,7 +1,6 @@
 #include "config_store.h"
 #include "virtualization_backend.h"
 #include "vm_lifecycle_controller.h"
-#include "vm_lifecycle_controller.h"
 
 #include <QApplication>
 #include <QDialog>
