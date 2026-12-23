@@ -258,6 +258,38 @@ private slots:
         QVERIFY(reason.contains(QStringLiteral("OVMF code")));
     }
 
+    void qemuBootAssetsRejectEmptyFiles()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto createFile = [&directory](const QString &name, const QByteArray &data) {
+            const QString path = directory.filePath(name);
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly))
+                return QString();
+            if (!data.isEmpty())
+                file.write(data);
+            file.close();
+            return path;
+        };
+
+        QemuBootAssets assets;
+        assets.ovmfCode = createFile(QStringLiteral("OVMF_CODE.fd"), QByteArray());
+        assets.ovmfVars = createFile(QStringLiteral("OVMF_VARS.fd"), QByteArray("vars"));
+        assets.openCoreDisk = createFile(QStringLiteral("OpenCore.raw"), QByteArray("efi"));
+        assets.systemDisk = createFile(QStringLiteral("system.qcow2"), QByteArray("qcow"));
+        QVERIFY(!assets.ovmfCode.isEmpty());
+        QString reason;
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("empty or unreadable")));
+
+        assets.ovmfCode = createFile(QStringLiteral("OVMF_CODE_valid.fd"), QByteArray("firmware"));
+        assets.systemDisk = createFile(QStringLiteral("system-empty.qcow2"), QByteArray());
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("system disk")));
+        QVERIFY(reason.contains(QStringLiteral("empty or unreadable")));
+    }
+
     void firmwareVariablesAreCopiedPerVmWithoutOverwriting()
     {
         QTemporaryDir directory;
