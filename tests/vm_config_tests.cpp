@@ -3,6 +3,7 @@
 #include "virtualization_backend.h"
 #include "runtime_state.h"
 #include "vm_lifecycle_controller.h"
+#include "host_capabilities.h"
 
 #include <QDir>
 #include <QFile>
@@ -479,6 +480,19 @@ private slots:
         QCOMPARE(loaded.first().recentLog.first(), QStringLiteral("5"));
         QVERIFY(!RuntimeStateStore::saveAll({record, record}, &error));
         QVERIFY(!error.isEmpty());
+    }
+    void hostCapabilitySummaryIsUseful()
+    {
+        const HostCapabilities host = HostCapabilities::detect();
+        QVERIFY(!host.operatingSystem.isEmpty());
+        QVERIFY(!host.architecture.isEmpty());
+        const QString summary = host.summary();
+        QVERIFY(summary.contains(QStringLiteral("Host:")));
+        QVERIFY(summary.contains(host.architecture));
+        if (host.isWindows) {
+            QVERIFY(summary.contains(QStringLiteral("Firmware virtualization:")));
+            QVERIFY(summary.contains(QStringLiteral("Hypervisor currently active:")));
+        }
     }
 };
 
