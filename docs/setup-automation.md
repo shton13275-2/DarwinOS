@@ -89,3 +89,9 @@ python scripts/validate-darwinos-assets.py `
 ```
 
 Use an `ocvalidate` executable from the exact same OpenCore release as the EFI configuration. The report contains the plist parse result and the schema validator's output. GitHub Actions exercises this same Python command against the official release's bundled Sample.plist and uploads its JSON report. No private user configuration is uploaded.
+
+## Config diagnostics and privacy
+
+When a config.plist is parsed, the validator also reports structural diagnostics for the main OpenCore sections, duplicate ACPI/kext/driver paths, and enabled-entry counts. For example, an ACPI -> Add list whose entries are all disabled is reported as a warning, not an automatic failure: whether those entries should be enabled depends on the target hardware and configuration.
+
+Warnings do not fail the validation command; malformed plist data and failed schema validation still do. The JSON summary includes counts and an explicit `platformInfoIdentifiersRedacted` flag. It never copies PlatformInfo serial numbers, MLB, ROM, or UUID values into the report. The validator is diagnostic only and does not modify config.plist.
