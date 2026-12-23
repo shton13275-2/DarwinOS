@@ -42,7 +42,15 @@ jobs:
     name: OpenCore schema validator smoke test
     runs-on: windows-latest
     steps:
-      - name: Download official OpenCore release
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Download official OpenCore release and validate its sample config
         shell: pwsh
         run: |
           $version = "1.0.8"
@@ -57,8 +65,18 @@ jobs:
           if (-not $validator) { throw "ocvalidate.exe was not found in the official OpenCore release archive." }
           if (-not (Test-Path -LiteralPath $sample -PathType Leaf)) { throw "Official Docs/Sample.plist was not found." }
 
-          & $validator.FullName $sample
-          if ($LASTEXITCODE -ne 0) { throw "Official Sample.plist failed ocvalidate with exit code $LASTEXITCODE." }
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          python scripts/validate-darwinos-assets.py --config-plist $sample --require-config --ocvalidate $validator.FullName --report artifacts/opencore-schema-report.json
+          if ($LASTEXITCODE -ne 0) { throw "OpenCore schema validation failed with exit code $LASTEXITCODE." }
+
+      - name: Upload OpenCore validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-OpenCore-schema-report
+          path: artifacts/opencore-schema-report.json
+          if-no-files-found: warn
+          retention-days: 14
 
   qemu-qmp-smoke:
     name: QEMU QMP Smoke Test (no guest boot)
