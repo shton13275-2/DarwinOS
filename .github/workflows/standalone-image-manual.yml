@@ -30,7 +30,6 @@ jobs:
       - name: Verify pipeline files
         run: |
           set -euo pipefail
-          test -f standalone/live-build/config/package-lists/darwinos-host.list.chroot || true
           test -f scripts/validate-standalone-iso.sh
           test -f tests/qemu-uefi-boot-smoke.py
 
