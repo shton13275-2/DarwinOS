@@ -111,6 +111,10 @@ private slots:
         capabilities.cpuSse42 = true;
         capabilities.cpuAvx = true;
         capabilities.cpuAvx2 = false;
+        capabilities.qemuAvailable = true;
+        capabilities.qemuVersion = QStringLiteral("QEMU test build");
+        capabilities.qemuCpuHelp = QStringLiteral(
+            "Available CPUs:\\n x86 486\\n x86 Haswell\\n x86 Skylake-Client");
 
         const QString summary = capabilities.summary();
         QVERIFY(summary.contains(QStringLiteral("\nCPU model:")));
@@ -119,6 +123,8 @@ private slots:
         QVERIFY(summary.contains(QStringLiteral("SSE4.2=available")));
         QVERIFY(summary.contains(QStringLiteral("AVX=available")));
         QVERIFY(summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
+        QVERIFY(summary.contains(QStringLiteral("QEMU CPU model list (first 12 lines):")));
+        QVERIFY(summary.contains(QStringLiteral("x86 Haswell")));
     }
 
     void qemuArgumentsArePassedAsSeparateValues()
