@@ -37,7 +37,6 @@ QString QemuBackend::displayName()const{return QStringLiteral("QEMU (%1)").arg(m
 bool QemuBackend::isAvailable(QString *r)const{QFileInfo f(m_executable);if(m_executable.isEmpty()||!f.exists()||!f.isFile()){if(r)*r=QStringLiteral("qemu-system-x86_64 was not found on PATH.");return false;}if(r)r->clear();return true;}
 VmRuntimeState QemuBackend::state(const QString &id)const{auto i=m_sessions.constFind(id);return i==m_sessions.cend()?m_final.value(id,VmRuntimeState::Stopped):(*i)->state;}
 void QemuBackend::setAccelerator(const QString &a){auto v=a.trimmed().toLower();if(m_sessions.isEmpty()&&(v=="whpx"||v=="tcg"))m_accelerator=v;}
-void QemuBackend::setBootAssets(const QemuBootAssets &assets){if(m_sessions.isEmpty())m_bootAssets=assets;}
 static QString qemuOptionPath(QString path)
 {
  path.replace(QLatin1Char(','),QStringLiteral(",,"));
@@ -61,7 +60,12 @@ QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const
  return args;
 }
 void QemuBackend::startAsync(const VmConfig &c,Completion done){
- QString e;if(!c.isValid(&e)||!isAvailable(&e)||!m_bootAssets.isValid(&e)){if(done)done({false,e});return;}
+ QemuBootAssets assets;
+ assets.ovmfCode = c.ovmfCodePath;
+ assets.ovmfVars = c.ovmfVarsPath;
+ assets.openCoreDisk = c.openCoreDiskPath;
+ assets.systemDisk = c.systemDiskPath;
+ QString e;if(!c.isValid(&e)||!isAvailable(&e)||!assets.isValid(&e)){if(done)done({false,e});return;}
  if(m_sessions.contains(c.id)){if(done)done({false,QStringLiteral("A QEMU process already exists for this VM.")});return;}
  auto s=new Session;s->start=std::move(done);s->process=new QProcess(this);s->timer=new QTimer(this);s->timer->setSingleShot(true);m_sessions.insert(c.id,s);m_final.remove(c.id);
  connect(s->process,&QProcess::readyReadStandardOutput,this,[this,id=c.id,s]{readQmp(id,s);});
@@ -69,7 +73,7 @@ void QemuBackend::startAsync(const VmConfig &c,Completion done){
  connect(s->process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,id=c.id,s](int n,QProcess::ExitStatus x){processFinished(id,s,n,x);});
  connect(s->process,&QProcess::errorOccurred,this,[this,id=c.id,s](QProcess::ProcessError x){if(x==QProcess::FailedToStart){finishStart(id,s,{false,s->process->errorString()});remove(id,s);}});
  connect(s->timer,&QTimer::timeout,this,[this,id=c.id,s]{if(s->stopping){s->process->kill();}else{finishStart(id,s,{false,QStringLiteral("Timed out waiting for QMP handshake.")});s->process->kill();}});
- s->process->setProgram(m_executable);s->process->setArguments(buildArguments(c,m_accelerator,m_bootAssets));s->process->setProcessChannelMode(QProcess::SeparateChannels);s->process->start();s->timer->start(15000);
+ s->process->setProgram(m_executable);s->process->setArguments(buildArguments(c,m_accelerator,assets));s->process->setProcessChannelMode(QProcess::SeparateChannels);s->process->start();s->timer->start(15000);
 }
 void QemuBackend::stopAsync(const QString &id,Completion done){auto s=m_sessions.value(id,nullptr);if(!s||s->state!=VmRuntimeState::Running||s->stopping){if(done)done({false,QStringLiteral("No confirmed running QEMU process.")});return;}s->stopping=true;s->state=VmRuntimeState::Stopping;s->stop=std::move(done);s->timer->start(5000);send(s,R"({"execute":"quit","id":3})");}
 void QemuBackend::readQmp(const QString &id,Session *s){s->buffer+=s->process->readAllStandardOutput();for(;;){auto n=s->buffer.indexOf('\n');if(n<0)break;auto line=s->buffer.left(n).trimmed();s->buffer.remove(0,n+1);if(!line.isEmpty())message(id,s,line);}}
