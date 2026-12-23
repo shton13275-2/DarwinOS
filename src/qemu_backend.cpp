@@ -35,11 +35,15 @@ bool QemuBootAssets::isValid(QString *reason) const
    return fail(QStringLiteral("%1 file was not found: %2").arg(QString::fromLatin1(item.label),*item.path));
   if(info.size() <= 0 || !info.isReadable())
    return fail(QStringLiteral("%1 file is empty or unreadable: %2").arg(QString::fromLatin1(item.label),*item.path));
+  if((item.path == &ovmfVars || item.path == &systemDisk) && !info.isWritable())
+   return fail(QStringLiteral("%1 file is not writable: %2").arg(QString::fromLatin1(item.label),*item.path));
  }
  if(!installerIso.trimmed().isEmpty()){
   const QFileInfo isoInfo(installerIso);
   if(!isoInfo.exists() || !isoInfo.isFile())
    return fail(QStringLiteral("Installer ISO file was not found: %1").arg(installerIso));
+  if(isoInfo.size() <= 0 || !isoInfo.isReadable())
+   return fail(QStringLiteral("Installer ISO file is empty or unreadable: %1").arg(installerIso));
  }
  if(reason)reason->clear();
  return true;
