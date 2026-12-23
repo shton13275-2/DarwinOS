@@ -61,7 +61,7 @@ static QString qemuOptionPath(QString path)
 QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a){return buildArguments(c,a,QemuBootAssets{});}
 QStringList QemuBackend::buildArguments(const VmConfig &c,const QString &a,const QemuBootAssets &assets)
 {
- QStringList args={"-name",c.name,"-machine","q35","-accel",a,"-cpu","max","-smp",QStringLiteral("cpus=%1,sockets=1,cores=%1,threads=1").arg(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-monitor","none","-serial","none","-parallel","none","-no-reboot"};
+ QStringList args={"-name",c.name,"-machine","q35","-accel",a,"-cpu","Haswell-noTSX","-smp",QStringLiteral("cpus=%1,sockets=1,cores=%1,threads=1").arg(c.cpuCores),"-m",QString::number(c.memoryMiB),"-nodefaults","-monitor","none","-serial","none","-parallel","none","-no-reboot"};
  if(assets.isConfigured()){
   args << "-display" << "default" << "-vga" << "std";
   args << "-device" << "qemu-xhci,id=usb";
