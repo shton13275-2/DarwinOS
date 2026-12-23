@@ -1,10 +1,8 @@
 #pragma once
 #include "virtualization_backend.h"
 #include <QHash>
-#include <QFileInfo>
 #include <QObject>
 #include <QProcess>
-#include <QStringList>
 #include <QStringList>
 class QTimer;
 
@@ -31,6 +29,7 @@ public:
  void setAccelerator(const QString &);
  void setBootAssets(const QemuBootAssets &);
  static QStringList buildArguments(const VmConfig &, const QString &);
+ static QStringList buildArguments(const VmConfig &, const QString &, const QemuBootAssets &);
 private:
  struct Session { QProcess *process=nullptr; QTimer *timer=nullptr; QByteArray buffer; Completion start,stop; VmRuntimeState state=VmRuntimeState::Starting; bool greeted=false,stopping=false,startDone=false; QString diagnostic; };
  void readQmp(const QString &,Session *);
