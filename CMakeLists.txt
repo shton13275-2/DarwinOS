@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(DarwinOSLite VERSION 0.1.0 LANGUAGES CXX)
+project(DarwinOSLite VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,10 @@ qt_standard_project_setup()
 
 qt_add_executable(DarwinOSLite
     src/main.cpp
+    src/vm_config.h
+    src/vm_config.cpp
+    src/config_store.h
+    src/config_store.cpp
 )
 
 target_link_libraries(DarwinOSLite PRIVATE Qt6::Widgets)
