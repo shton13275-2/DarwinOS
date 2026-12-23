@@ -55,4 +55,4 @@ The current process-level runtime, OVMF/OpenCore/system-disk wiring, installer I
 
 ## Current recommendation
 
-Do not implement a hypervisor from scratch. Preserve the backend abstraction and use QEMU as the first backend candidate for the Windows target. The immediate engineering work is now host-specific validation: record the installed QEMU version and actual CPU/Windows edition, choose a stable CPU feature profile for WHPX, then verify the supplied OpenCore/VirtualSMC environment reaches its picker and boots the macOS 26 installer. Keep macOS 27+ deferred until macOS 26 has completed installation and first boot.
+Do not implement a hypervisor from scratch. Preserve the backend abstraction and use QEMU as the first backend candidate for the Windows target. The immediate engineering work is now host-specific validation: record the installed QEMU version and actual CPU/Windows edition, validate the provisional `Haswell-noTSX` named CPU profile under WHPX, then verify the supplied OpenCore/VirtualSMC environment reaches its picker and boots the macOS 26 installer. Keep macOS 27+ deferred until macOS 26 has completed installation and first boot.
