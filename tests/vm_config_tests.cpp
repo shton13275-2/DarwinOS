@@ -85,6 +85,7 @@ private slots:
         std::fprintf(stderr, "[TEST-SLOT] init\n");
         std::fflush(stderr);
         QFile::remove(ConfigStore::filePath());
+        QDir(RuntimeStateStore::filePath()).removeRecursively();
         QFile::remove(RuntimeStateStore::filePath());
     }
 
