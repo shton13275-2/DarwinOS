@@ -81,3 +81,9 @@ The initial named CPU profile is now `Haswell-noTSX`, rather than the broad `max
 The 6-vCPU default applies to newly created VM configurations. Existing saved VM configurations retain their explicitly stored `cpuCores` value until the user changes it in VM Settings.
 
 Useful upstream references: [VirtualSMC project](https://github.com/acidanthera/VirtualSMC), [VirtualSMC FAQ](https://github.com/acidanthera/VirtualSMC/blob/master/Docs/FAQ.md), [OpenCore kext guide](https://dortania.github.io/OpenCore-Install-Guide/ktext.html), [QEMU system manual](https://www.qemu.org/docs/master/system/qemu-manpage.html), and [QEMU Apple SMC compatibility report](https://github.com/dockur/macos/issues/583).
+
+## CI smoke test (without guest boot)
+
+The GitHub Actions workflow runs `tests/qemu-qmp-smoke.py` on an Ubuntu runner. It starts QEMU with the `none` machine type and TCG acceleration, keeps the virtual CPU paused, negotiates QMP, checks `query-status`, and requests a clean shutdown.
+
+This verifies that the CI runner can launch QEMU and use its QMP control channel. It does **not** boot OpenCore, load a Recovery image, validate the DarwinOS-generated machine arguments, or prove that macOS 26 starts. The test intentionally requires no guest firmware, installer media, or macOS image.
