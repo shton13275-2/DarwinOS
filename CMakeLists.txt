@@ -16,6 +16,8 @@ qt_add_executable(DarwinOSLite
     src/vm_config.cpp
     src/config_store.h
     src/config_store.cpp
+    src/virtualization_backend.h
+    src/virtualization_backend.cpp
 )
 
 target_link_libraries(DarwinOSLite PRIVATE Qt6::Widgets)
@@ -33,6 +35,8 @@ if(BUILD_TESTING)
         src/vm_config.cpp
         src/config_store.h
         src/config_store.cpp
+        src/virtualization_backend.h
+        src/virtualization_backend.cpp
     )
 
     target_include_directories(VmConfigTests PRIVATE src)
