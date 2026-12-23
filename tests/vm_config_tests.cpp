@@ -12,6 +12,8 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QtTest>
+#include <cstdio>
+#include <QHash>
 #include <utility>
 
 class FakeBackend final : public VirtualizationBackend
@@ -58,6 +60,34 @@ public:
     Completion pendingStart;
     Completion pendingStop;
     QHash<QString, VmRuntimeState> states;
+};
+
+
+class UnavailableBackend final : public VirtualizationBackend
+{
+public:
+    QString id() const override { return QStringLiteral("unavailable"); }
+    QString displayName() const override { return QStringLiteral("Unavailable backend"); }
+    bool isAvailable(QString *reason = nullptr) const override
+    {
+        if (reason) *reason = QStringLiteral("Backend is not available");
+        return false;
+    }
+    VmRuntimeState state(const QString &vmId) const override
+    {
+        Q_UNUSED(vmId)
+        return VmRuntimeState::Unsupported;
+    }
+    void startAsync(const VmConfig &config, Completion completion) override
+    {
+        Q_UNUSED(config)
+        if (completion) completion({false, QStringLiteral("Backend unavailable")});
+    }
+    void stopAsync(const QString &vmId, Completion completion) override
+    {
+        Q_UNUSED(vmId)
+        if (completion) completion({false, QStringLiteral("Backend unavailable")});
+    }
 };
 
 class VmConfigTests final : public QObject
@@ -381,6 +411,14 @@ private slots:
     }
 };
 
-QTEST_GUILESS_MAIN(VmConfigTests)
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    VmConfigTests tests;
+    const int result = QTest::qExec(&tests, argc, argv);
+    std::fprintf(stderr, "[QTTEST-EXIT] %d\\n", result);
+    std::fflush(stderr);
+    return result;
+}
 
 #include "vm_config_tests.moc"
