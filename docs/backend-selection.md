@@ -2,7 +2,7 @@
 
 ## Decision status
 
-**Guest OS: macOS. Host target: Windows 11 on x86-64.** The project treats the licensing question as resolved; it is not an implementation gate and will not be reopened in routine engineering work. The actual VM host hardware and Windows edition still need to be confirmed before enabling a real backend. Do not report VM execution as supported until a real-host boot test succeeds.
+**Initial guest target: macOS 26 Tahoe. Host target: Windows 11 on x86-64.** macOS 27+ is deferred until the macOS 26 installer and first boot have been validated. The project treats the licensing question as resolved; it is not an implementation gate and will not be reopened in routine engineering work. The actual VM host hardware and Windows edition still need to be confirmed before enabling a real backend. Do not report VM execution as supported until a real-host boot test succeeds.
 
 ## Findings
 
