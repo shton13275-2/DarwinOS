@@ -127,10 +127,10 @@ def main():
 
     report["overallStatus"] = "passed"
     report_path = os.path.abspath(args.report)
-    os.makedirs(os.path.dirname(report_path), exist_ok=True)
+    os.makedirs(os.path.dirname(report_path) or ".", exist_ok=True)
     with open(report_path, "w", encoding="utf-8") as report_file:
         json.dump(report, report_file, indent=2)
-        report_file.write("\\n")
+        report_file.write("\n")
     print(f"Diagnostic report: {report_path}")
 
 
