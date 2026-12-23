@@ -33,18 +33,27 @@ jobs:
           test -f scripts/validate-standalone-iso.sh
           test -f tests/qemu-uefi-boot-smoke.py
 
-      - name: Install live-build tooling
+      - name: Install UEFI smoke-test tooling
         run: |
           sudo apt-get update
-          sudo apt-get install --yes \
-            live-build debootstrap squashfs-tools xorriso \
-            grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
-            qemu-system-x86 ovmf
+          sudo apt-get install --yes qemu-system-x86 ovmf
 
-      - name: Configure Debian 13 live system
+      - name: Build Debian 13 live image in native Debian environment
         run: |
-          mkdir -p standalone/live-build/config/package-lists
-          cat > standalone/live-build/config/package-lists/darwinos-host.list.chroot <<'EOF'
+          set -euo pipefail
+          docker run --rm --privileged \
+            --volume "$GITHUB_WORKSPACE:/work" \
+            --workdir /work \
+            debian:trixie \
+            bash -euxo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install --yes --no-install-recommends \
+                live-build debootstrap squashfs-tools xorriso \
+                grub-pc-bin grub-efi-amd64-bin mtools dosfstools
+
+              mkdir -p standalone/live-build/config/package-lists
+              cat > standalone/live-build/config/package-lists/darwinos-host.list.chroot <<EOF
           systemd-sysv
           linux-image-amd64
           firmware-linux
@@ -63,29 +72,27 @@ jobs:
           pciutils
           usbutils
           EOF
-          cd standalone/live-build
-          sudo lb config \
-            --distribution trixie \
-            --architectures amd64 \
-            --binary-images iso-hybrid \
-            --bootloaders "grub-efi" \
-            --debian-installer false \
-            --archive-areas "main contrib non-free non-free-firmware" \
-            --apt-recommends false \
-            --iso-application "DarwinOS Host Prototype" \
-            --iso-volume "DARWINOS_HOST" \
-            --bootappend-live "boot=live components console=tty0 console=ttyS0,115200n8"
 
-      - name: Build ISO
-        run: |
-          set -euo pipefail
-          cd standalone/live-build
-          sudo lb build
-          mkdir -p ../../dist
-          image="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
-          test -n "$image"
-          sudo cp "$image" ../../dist/DarwinOS-Debian13-host-prototype-amd64.iso
-          sudo chown "$USER":"$USER" ../../dist/DarwinOS-Debian13-host-prototype-amd64.iso
+              cd standalone/live-build
+              lb config \
+                --distribution trixie \
+                --architectures amd64 \
+                --binary-images iso-hybrid \
+                --bootloaders grub-efi \
+                --debian-installer false \
+                --archive-areas "main contrib non-free non-free-firmware" \
+                --apt-recommends false \
+                --iso-application "DarwinOS Host Prototype" \
+                --iso-volume "DARWINOS_HOST" \
+                --bootappend-live "boot=live components console=tty0 console=ttyS0,115200n8"
+
+              lb build
+              mkdir -p /work/dist
+              image="$(find . -maxdepth 1 -type f -name "*.iso" -print -quit)"
+              test -n "$image"
+              cp "$image" /work/dist/DarwinOS-Debian13-host-prototype-amd64.iso
+            '
+          sudo chown "$USER":"$USER" dist/DarwinOS-Debian13-host-prototype-amd64.iso
 
       - name: Validate ISO structure and checksum
         run: |
