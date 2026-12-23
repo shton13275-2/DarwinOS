@@ -21,9 +21,13 @@ if ! grep -Eiq '0x0*ef|(^|[^0-9])239([^0-9]|$)|UEFI|EFI' "$report_path"; then
   exit 1
 fi
 
+# xorriso output may quote paths or append ISO version suffixes such as ;1.
+# Match the fallback-loader path itself, then retain the listing on failure.
 xorriso -indev "$iso_path" -find / -type f -exec echo > "$file_list_path"
-if ! grep -Eiq '(^|/)EFI/BOOT/BOOTX64\.EFI$' "$file_list_path"; then
+if ! grep -Eiq 'EFI/BOOT/BOOTX64\.EFI' "$file_list_path"; then
   echo "The x86-64 UEFI fallback loader EFI/BOOT/BOOTX64.EFI is missing." >&2
+  echo "ISO file listing:" >&2
+  cat "$file_list_path" >&2
   exit 1
 fi
 
