@@ -33,6 +33,7 @@ public:
     void startAsync(const VmConfig &config, Completion completion) override
     {
         lastConfig = config;
+        lastStartCompletion = completion;
         pendingStart = std::move(completion);
     }
     void stopAsync(const QString &vmId, Completion completion) override
@@ -58,6 +59,7 @@ public:
     VmConfig lastConfig;
     QString pendingVmId;
     Completion pendingStart;
+    Completion lastStartCompletion;
     Completion pendingStop;
     QHash<QString, VmRuntimeState> states;
 };
@@ -337,6 +339,59 @@ private slots:
         QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Stopping);
         backend.completeStop();
         QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Stopped);
+    }
+
+    void lifecycleControllerRequiresBackendConfirmedStoppedState()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Unverified VM");
+        backend.states.insert(config.id, VmRuntimeState::Unknown);
+
+        QString error;
+        QVERIFY(!controller.start(config, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Unknown);
+
+        backend.states.insert(config.id, VmRuntimeState::Stopped);
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+    }
+
+    void lifecycleControllerRecordsFailureAndIgnoresStaleCompletion()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Failure and stale callback VM");
+
+        QString error;
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        backend.completeStart(false);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Error);
+        QCOMPARE(backend.states.value(config.id), VmRuntimeState::Stopped);
+
+        // A retry is allowed only because the backend independently confirms Stopped.
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        const auto staleCompletion = backend.lastStartCompletion;
+        backend.completeStart(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+
+        QVERIFY2(controller.stop(config.id, &error), qPrintable(error));
+        backend.completeStop(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Stopped);
+
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+
+        // A duplicate callback from the previous operation must not finish this one.
+        staleCompletion({false, QStringLiteral("Late stale failure")});
+        QCoreApplication::processEvents();
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+
+        backend.completeStart(true);
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
     }
 
     void runtimeSnapshotRecoversActiveStatesAsUnknown()
