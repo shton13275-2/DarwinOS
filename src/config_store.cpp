@@ -81,8 +81,13 @@ bool ConfigStore::loadAll(QList<VmConfig> *configs, QString *error)
         return false;
     }
 
+    // Release the source file before migration writes back to the same path.
+    // Windows may deny replacement while the original QFile handle is still open.
+    const QByteArray contents = file.readAll();
+    file.close();
+
     QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    const QJsonDocument document = QJsonDocument::fromJson(contents, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         if (error)
             *error = QStringLiteral("The VM configuration file is invalid JSON.");
