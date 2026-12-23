@@ -17,3 +17,12 @@ The OVMF variables file must be a per-VM writable copy, not the shared firmware 
 The asset provisioner can copy an OVMF variables template into a VM-specific writable file. It creates the parent directory, writes through a temporary file, and refuses to overwrite an existing VM variables file. Each VM must receive its own copy; do not point multiple VMs at one writable variables file.
 
 The provisioner can also invoke `qemu-img create -f qcow2` asynchronously to create a sparse system disk. The requested size is constrained to 16–4096 GiB. It creates the image under a temporary name and publishes it only after qemu-img succeeds, refusing to replace an existing destination. The application still needs to collect the firmware template, qemu-img path, VM directory, and disk size and persist the resulting per-VM paths before this provisioning flow can be exposed in the manager UI.
+
+
+## Per-VM configuration and launcher integration
+
+Each VM configuration now persists its own four boot asset paths: OVMF code, writable OVMF variables, OpenCore raw disk, and macOS qcow2 system disk. The VM Settings dialog exposes file pickers for these paths, and QEMU validates and uses the selected VM's paths at launch. This avoids a single global firmware/disk selection being accidentally shared across multiple VM definitions.
+
+Existing configuration files remain compatible: missing boot-asset fields load as empty paths, preserving the original headless QMP diagnostic mode. A partially configured set is rejected with a specific missing-file error instead of starting with an incomplete firmware layout.
+
+The provisioner is currently a reusable backend utility; the settings dialog selects already-created assets. A guided "create VM storage" workflow that automatically invokes the provisioner and discovers/downloads firmware and OpenCore is still pending.
