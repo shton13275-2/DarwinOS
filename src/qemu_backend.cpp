@@ -21,7 +21,12 @@ bool QemuBootAssets::isConfigured() const
 bool QemuBootAssets::isValid(QString *reason) const
 {
  const auto fail=[reason](const QString &v){if(reason)*reason=v;return false;};
- if(!isConfigured()){if(reason)reason->clear();return true;}
+ if(!isConfigured()){
+  if(!installerIso.trimmed().isEmpty())
+   return fail(QStringLiteral("Installer ISO requires OVMF, OpenCore, and a system disk to be configured first."));
+  if(reason)reason->clear();
+  return true;
+ }
  const struct { const char *label; const QString *path; } items[]={
   {"OVMF code",&ovmfCode},{"OVMF variables",&ovmfVars},{"OpenCore disk",&openCoreDisk},{"system disk",&systemDisk}};
  for(const auto &item:items){
