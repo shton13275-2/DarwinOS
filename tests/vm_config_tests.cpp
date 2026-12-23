@@ -4,7 +4,6 @@
 #include "runtime_state.h"
 #include "vm_lifecycle_controller.h"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -14,7 +13,6 @@
 #include <QStandardPaths>
 #include <QtTest>
 #include <utility>
-#include <cstdio>
 
 class FakeBackend final : public VirtualizationBackend
 {
@@ -69,7 +67,7 @@ class VmConfigTests final : public QObject
 private slots:
     void initTestCase()
     {
-        std::fprintf(stderr, "[TEST-SLOT] initTestCase\\n");
+        std::fprintf(stderr, "[TEST-SLOT] initTestCase\n");
         std::fflush(stderr);
         QCoreApplication::setApplicationName(QStringLiteral("DarwinOSLiteTests"));
         QCoreApplication::setOrganizationName(QStringLiteral("DarwinOS"));
@@ -79,7 +77,7 @@ private slots:
     // Keep each test independent even when an earlier assertion fails.
     void init()
     {
-        std::fprintf(stderr, "[TEST-SLOT] init\\n");
+        std::fprintf(stderr, "[TEST-SLOT] init\n");
         std::fflush(stderr);
         QFile::remove(ConfigStore::filePath());
         QFile::remove(RuntimeStateStore::filePath());
@@ -87,7 +85,7 @@ private slots:
 
     void cleanup()
     {
-        std::fprintf(stderr, "[TEST-SLOT] cleanup\\n");
+        std::fprintf(stderr, "[TEST-SLOT] cleanup\n");
         std::fflush(stderr);
         QFile::remove(ConfigStore::filePath());
         QFile::remove(RuntimeStateStore::filePath());
@@ -95,7 +93,7 @@ private slots:
 
     void defaultConfigurationIsValid()
     {
-        std::fprintf(stderr, "[TEST-SLOT] defaultConfigurationIsValid\\n");
+        std::fprintf(stderr, "[TEST-SLOT] defaultConfigurationIsValid\n");
         std::fflush(stderr);
         const VmConfig config;
         QString error;
@@ -107,7 +105,7 @@ private slots:
 
     void rejectsInvalidValues()
     {
-        std::fprintf(stderr, "[TEST-SLOT] rejectsInvalidValues\\n");
+        std::fprintf(stderr, "[TEST-SLOT] rejectsInvalidValues\n");
         std::fflush(stderr);
         VmConfig config;
         QString error;
@@ -134,7 +132,7 @@ private slots:
 
     void savesAndLoadsConfiguration()
     {
-        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsConfiguration\\n");
+        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsConfiguration\n");
         std::fflush(stderr);
         VmConfig expected;
         expected.name = QStringLiteral("Test macOS VM");
@@ -156,7 +154,7 @@ private slots:
 
     void savesAndLoadsMultipleVMs()
     {
-        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsMultipleVMs\\n");
+        std::fprintf(stderr, "[TEST-SLOT] savesAndLoadsMultipleVMs\n");
         std::fflush(stderr);
         VmConfig first;
         first.name = QStringLiteral("Development VM");
@@ -178,7 +176,7 @@ private slots:
 
     void rejectsDuplicateVmNames()
     {
-        std::fprintf(stderr, "[TEST-SLOT] rejectsDuplicateVmNames\\n");
+        std::fprintf(stderr, "[TEST-SLOT] rejectsDuplicateVmNames\n");
         std::fflush(stderr);
         VmConfig first;
         first.name = QStringLiteral("Same Name");
@@ -192,7 +190,7 @@ private slots:
 
     void migratesLegacySingleVmFile()
     {
-        std::fprintf(stderr, "[TEST-SLOT] migratesLegacySingleVmFile\\n");
+        std::fprintf(stderr, "[TEST-SLOT] migratesLegacySingleVmFile\n");
         std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         const QFileInfo info(path);
@@ -225,7 +223,7 @@ private slots:
 
     void refusesToSaveInvalidConfiguration()
     {
-        std::fprintf(stderr, "[TEST-SLOT] refusesToSaveInvalidConfiguration\\n");
+        std::fprintf(stderr, "[TEST-SLOT] refusesToSaveInvalidConfiguration\n");
         std::fflush(stderr);
         VmConfig invalid;
         invalid.cpuCores = 0;
@@ -241,7 +239,7 @@ private slots:
 
     void rejectsMissingIdInCurrentCollection()
     {
-        std::fprintf(stderr, "[TEST-SLOT] rejectsMissingIdInCurrentCollection\\n");
+        std::fprintf(stderr, "[TEST-SLOT] rejectsMissingIdInCurrentCollection\n");
         std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
@@ -270,7 +268,7 @@ private slots:
 
     void unavailableBackendNeverClaimsToStart()
     {
-        std::fprintf(stderr, "[TEST-SLOT] unavailableBackendNeverClaimsToStart\\n");
+        std::fprintf(stderr, "[TEST-SLOT] unavailableBackendNeverClaimsToStart\n");
         std::fflush(stderr);
         UnavailableBackend backend;
         VmConfig config;
@@ -295,7 +293,7 @@ private slots:
 
     void rejectsMalformedConfigurationFile()
     {
-        std::fprintf(stderr, "[TEST-SLOT] rejectsMalformedConfigurationFile\\n");
+        std::fprintf(stderr, "[TEST-SLOT] rejectsMalformedConfigurationFile\n");
         std::fflush(stderr);
         const QString path = ConfigStore::filePath();
         const QFileInfo info(path);
@@ -315,7 +313,7 @@ private slots:
 
     void lifecycleControllerCoordinatesAsyncStartAndStop()
     {
-        std::fprintf(stderr, "[TEST-SLOT] lifecycleControllerCoordinatesAsyncStartAndStop\\n");
+        std::fprintf(stderr, "[TEST-SLOT] lifecycleControllerCoordinatesAsyncStartAndStop\n");
         std::fflush(stderr);
         FakeBackend backend;
         VmLifecycleController controller(&backend);
@@ -340,7 +338,7 @@ private slots:
 
     void runtimeSnapshotRecoversActiveStatesAsUnknown()
     {
-        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotRecoversActiveStatesAsUnknown\\n");
+        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotRecoversActiveStatesAsUnknown\n");
         std::fflush(stderr);
         VmRuntimeRecord running;
         running.vmId = QStringLiteral("vm-running");
@@ -365,7 +363,7 @@ private slots:
 
     void runtimeSnapshotBoundsLogAndRejectsDuplicateIds()
     {
-        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotBoundsLogAndRejectsDuplicateIds\\n");
+        std::fprintf(stderr, "[TEST-SLOT] runtimeSnapshotBoundsLogAndRejectsDuplicateIds\n");
         std::fflush(stderr);
         VmRuntimeRecord record;
         record.vmId = QStringLiteral("vm-log");
@@ -383,30 +381,6 @@ private slots:
     }
 };
 
-int main(int argc, char *argv[])
-{
-    std::fprintf(stderr, "[VmConfigTests] entered main\\n");
-    std::fflush(stderr);
-
-    QCoreApplication app(argc, argv);
-    std::fprintf(stderr, "[VmConfigTests] QCoreApplication constructed\\n");
-    std::fflush(stderr);
-
-    VmConfigTests tests;
-    const QMetaObject *meta = tests.metaObject();
-    std::fprintf(stderr, "[VmConfigTests] class=%s methods=%d offset=%d\\n",
-                 meta->className(), meta->methodCount(), meta->methodOffset());
-    for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
-        const QByteArray method = meta->method(i).methodSignature();
-        std::fprintf(stderr, "[VmConfigTests] slot=%s\\n", method.constData());
-    }
-    std::fflush(stderr);
-
-    const int result = QTest::qExec(&tests, argc, argv);
-
-    std::fprintf(stderr, "[VmConfigTests] QTest::qExec returned %d\\n", result);
-    std::fflush(stderr);
-    return result;
-}
+QTEST_GUILESS_MAIN(VmConfigTests)
 
 #include "vm_config_tests.moc"
