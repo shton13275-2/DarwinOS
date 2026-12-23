@@ -114,7 +114,7 @@ private slots:
         capabilities.qemuAvailable = true;
         capabilities.qemuVersion = QStringLiteral("QEMU test build");
         capabilities.qemuCpuHelp = QStringLiteral(
-            "Available CPUs:\\n x86 486\\n x86 Haswell\\n x86 Skylake-Client");
+            "Available CPUs:\n x86 486\n x86 Haswell\n x86 Skylake-Client");
 
         const QString summary = capabilities.summary();
         QVERIFY(summary.contains(QStringLiteral("\nCPU model:")));
