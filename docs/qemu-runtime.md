@@ -45,12 +45,12 @@ This is a design decision, not a boot-compatibility claim. The exact OpenCore im
 DarwinOS is currently being tuned for one host: an Intel Core i5-14400 (6 Performance-cores + 4 Efficient-cores, 10 cores / 16 threads). The default VM configuration therefore starts with **6 vCPUs**, exposed as one virtual socket with six cores and one thread per core:
 
 ```text
--cpu max -smp cpus=6,sockets=1,cores=6,threads=1
+-cpu Haswell-noTSX -smp cpus=6,sockets=1,cores=6,threads=1
 ```
 
 This is a conservative initial allocation, not a claim that QEMU pins guest cores to the host's six P-cores. Windows schedules the QEMU vCPU threads across the host's hybrid P/E cores. The guest is deliberately not shown a synthetic P-core/E-core split.
 
-Keep `-cpu max` provisional for now. The Intel i5-14400 supports SSE4.1, SSE4.2, and AVX2, but Windows-visible host feature detection does not prove that the selected QEMU accelerator can safely expose every feature to the guest. QEMU's x86 WHPX quick-start example does not specify `-cpu host`; therefore DarwinOS must not assume host passthrough works on Windows x86-64 merely because it is common with KVM. First validate the exact installed QEMU build under WHPX. After the guest boots, compare 6, 8, and 10 vCPUs and inspect the guest-visible CPU features before changing the default.
+The initial named CPU profile is now `Haswell-noTSX`, rather than the broad `max` profile. It avoids assuming that every feature QEMU can emulate is also exposed safely by the installed Windows WHPX implementation. Haswell-class CPUs include AVX2, which is an important baseline for modern macOS guests, while disabling TSX avoids exposing an unnecessary transactional-memory feature. This is a conservative compatibility candidate, not a verified macOS 26 requirement or a guarantee of boot success. QEMU's x86 WHPX quick-start example does not specify `-cpu host`; DarwinOS therefore does not assume host passthrough works on Windows x86-64. Validate that the installed QEMU build recognizes `Haswell-noTSX` and starts it with WHPX on the target PC. After the guest boots, inspect the guest-visible CPU features and compare 6, 8, and 10 vCPUs before changing defaults.
 
 The 6-vCPU default applies to newly created VM configurations. Existing saved VM configurations retain their explicitly stored `cpuCores` value until the user changes it in VM Settings.
 
