@@ -4,6 +4,13 @@
 #include <QStandardPaths>
 #include <QStringList>
 #include <QSysInfo>
+#include <cstring>
+
+#ifdef Q_OS_WIN
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+#include <intrin.h>
+#endif
+#endif
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -33,6 +40,28 @@ QString runProcessProbe(const QString &program, const QStringList &arguments,
         return {};
     return QString::fromLocal8Bit(process.readAll()).trimmed();
 }
+
+#ifdef Q_OS_WIN
+QString detectCpuModel()
+{
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+    int registers[4] = {};
+    __cpuid(registers, static_cast<int>(0x80000000));
+    const unsigned int maxExtendedLeaf = static_cast<unsigned int>(registers[0]);
+    if (maxExtendedLeaf < 0x80000004)
+        return {};
+
+    char brand[49] = {};
+    for (unsigned int leaf = 0; leaf < 3; ++leaf) {
+        __cpuid(registers, static_cast<int>(0x80000002 + leaf));
+        std::memcpy(brand + leaf * 16, registers, 16);
+    }
+    return QString::fromLocal8Bit(brand).trimmed();
+#else
+    return {};
+#endif
+}
+#endif
 
 WHPXFeatureState detectWHPXFeatureState()
 {
@@ -83,6 +112,20 @@ HostCapabilities HostCapabilities::detect()
     result.architecture = QSysInfo::currentCpuArchitecture();
 
 #ifdef Q_OS_WIN
+    result.cpuModel = detectCpuModel();
+    // These Windows processor-feature identifiers are documented by
+    // IsProcessorFeaturePresent. A false result means the feature is not
+    // exposed as available to Windows; it is not a raw hardware CPUID dump.
+    constexpr DWORD sse42Feature = 38;
+    constexpr DWORD avxFeature = 39;
+    constexpr DWORD avx2Feature = 40;
+    result.cpuFeatureProbeAvailable = true;
+    result.cpuSse42 = IsProcessorFeaturePresent(sse42Feature) != FALSE;
+    result.cpuAvx = IsProcessorFeaturePresent(avxFeature) != FALSE;
+    result.cpuAvx2 = IsProcessorFeaturePresent(avx2Feature) != FALSE;
+#endif
+
+#ifdef Q_OS_WIN
     result.isWindows = true;
     // PF_VIRT_FIRMWARE_ENABLED: virtualization is enabled in firmware and
     // exposed to Windows. It can be false when another hypervisor owns the
@@ -122,6 +165,21 @@ QString HostCapabilities::summary() const
 {
     QString result = QStringLiteral("Host: %1 (%2)")
                          .arg(operatingSystem, architecture);
+
+    result += QStringLiteral("\\nCPU model: %1")
+                  .arg(cpuModel.isEmpty() ? QStringLiteral("unavailable") : cpuModel);
+    if (cpuFeatureProbeAvailable) {
+        const auto availability = [](bool available) {
+            return available ? QStringLiteral("available")
+                             : QStringLiteral("not exposed to Windows");
+        };
+        result += QStringLiteral("\\nWindows-visible CPU features: SSE4.2=%1, AVX=%2, AVX2=%3")
+                      .arg(availability(cpuSse42),
+                           availability(cpuAvx),
+                           availability(cpuAvx2));
+    } else {
+        result += QStringLiteral("\\nWindows-visible CPU features: unknown");
+    }
     if (isWindows) {
         result += QStringLiteral("\nCPU virtualization available to Windows: %1")
                       .arg(virtualizationAvailableToWindows
