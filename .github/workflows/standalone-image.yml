@@ -76,12 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           iso="dist/DarwinOS-Debian13-host-prototype-amd64.iso"
-          test -s "$iso"
-          xorriso -indev "$iso" -report_el_torito as_mkisofs > dist/boot-catalog.txt
-          grep -qi 'UEFI' dist/boot-catalog.txt
-          xorriso -indev "$iso" -find / -type f -print > dist/iso-file-list.txt
-          grep -Eiq '(^|/)EFI/BOOT/BOOTX64\.EFI$' dist/iso-file-list.txt
-          sha256sum "$iso" | tee dist/SHA256SUMS
+          bash scripts/validate-standalone-iso.sh "$iso" dist/boot-catalog.txt dist/iso-file-list.txt
           qemu-system-x86_64 --version | head -n 1
 
       - name: Upload standalone host prototype
