@@ -2,6 +2,7 @@
 
 #include <QProcess>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QSysInfo>
 
 #ifdef Q_OS_WIN
