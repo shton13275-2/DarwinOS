@@ -12,6 +12,7 @@ struct QemuBootAssets
  QString ovmfVars;
  QString openCoreDisk;
  QString systemDisk;
+ QString installerIso;
  bool isConfigured() const;
  bool isValid(QString *reason=nullptr) const;
 };
