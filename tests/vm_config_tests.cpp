@@ -13,6 +13,52 @@
 #include <QStandardPaths>
 #include <QtTest>
 
+class FakeBackend final : public VirtualizationBackend
+{
+public:
+    QString id() const override { return QStringLiteral("fake"); }
+    QString displayName() const override { return QStringLiteral("Fake backend"); }
+    bool isAvailable(QString *reason = nullptr) const override
+    {
+        if (reason) reason->clear();
+        return true;
+    }
+    VmRuntimeState state(const QString &vmId) const override
+    {
+        return states.value(vmId, VmRuntimeState::Stopped);
+    }
+    void startAsync(const VmConfig &config, Completion completion) override
+    {
+        lastConfig = config;
+        pendingStart = std::move(completion);
+    }
+    void stopAsync(const QString &vmId, Completion completion) override
+    {
+        pendingVmId = vmId;
+        pendingStop = std::move(completion);
+    }
+    void completeStart(bool success = true)
+    {
+        states.insert(lastConfig.id, success ? VmRuntimeState::Running : VmRuntimeState::Stopped);
+        auto callback = std::move(pendingStart);
+        if (callback) callback({success, success ? QStringLiteral("Started")
+                                                  : QStringLiteral("Start failed")});
+    }
+    void completeStop(bool success = true)
+    {
+        states.insert(pendingVmId, success ? VmRuntimeState::Stopped : VmRuntimeState::Running);
+        auto callback = std::move(pendingStop);
+        if (callback) callback({success, success ? QStringLiteral("Stopped")
+                                                  : QStringLiteral("Stop failed")});
+    }
+
+    VmConfig lastConfig;
+    QString pendingVmId;
+    Completion pendingStart;
+    Completion pendingStop;
+    QHash<QString, VmRuntimeState> states;
+};
+
 class VmConfigTests final : public QObject
 {
     Q_OBJECT
@@ -188,6 +234,29 @@ private slots:
         QVERIFY(!ConfigStore::loadAll(&configs, &error));
         QVERIFY(!error.isEmpty());
         file.remove();
+    }
+
+    void lifecycleControllerCoordinatesAsyncStartAndStop()
+    {
+        FakeBackend backend;
+        VmLifecycleController controller(&backend);
+        VmConfig config;
+        config.name = QStringLiteral("Lifecycle test VM");
+        config.memoryMiB = 4096;
+
+        QString error;
+        QVERIFY2(controller.start(config, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Starting);
+        QCOMPARE(backend.lastConfig.memoryMiB, config.memoryMiB);
+        QVERIFY(!controller.start(config, &error));
+
+        backend.completeStart();
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Running);
+
+        QVERIFY2(controller.stop(config.id, &error), qPrintable(error));
+        QCOMPARE(controller.stateFor(config.id), VmRuntimeState::Stopping);
+        backend.completeStop();
+        QTRY_COMPARE(controller.stateFor(config.id), VmRuntimeState::Stopped);
     }
 
     void runtimeSnapshotRecoversActiveStatesAsUnknown()
