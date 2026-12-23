@@ -116,7 +116,10 @@ def validate_config_diagnostics(config, report):
             path = item.get("Path")
             if isinstance(path, str) and path.strip():
                 enabled_driver_paths.append(path)
-    enabled_driver_names = {Path(path).name.casefold() for path in enabled_driver_paths}
+    enabled_driver_names = {
+        Path(path.replace("\\\\", "/")).name.casefold()
+        for path in enabled_driver_paths
+    }
 
     if "openruntime.efi" not in enabled_driver_names:
         add_check(report, "opencore-openruntime", "warning",
@@ -133,7 +136,7 @@ def validate_config_diagnostics(config, report):
                   "An HFS+ UEFI driver is listed as enabled")
 
     enabled_kext_names = {
-        Path(item.get("BundlePath", "")).name.casefold()
+        Path(item.get("BundlePath", "").replace("\\\\", "/")).name.casefold()
         for item in kernel_add
         if isinstance(item, dict)
         and item.get("Enabled") is True
