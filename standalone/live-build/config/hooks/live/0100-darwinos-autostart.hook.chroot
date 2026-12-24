@@ -24,9 +24,9 @@ PROFILE
 
 cat > "$home_dir/.xinitrc" <<'XINIT'
 #!/bin/sh
-(printf '%s\\n' 'DARWINOS_XINIT_STARTED' > /dev/ttyS0) 2>/dev/null || true
+(printf '%s\n' 'DARWINOS_XINIT_STARTED' > /dev/ttyS0) 2>/dev/null || true
 openbox-session &
-(printf '%s\\n' 'DARWINOS_LAUNCHER_STARTING' > /dev/ttyS0) 2>/dev/null || true
+(printf '%s\n' 'DARWINOS_LAUNCHER_STARTING' > /dev/ttyS0) 2>/dev/null || true
 exec /usr/local/bin/DarwinOSLite
 XINIT
 
