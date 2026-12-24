@@ -1,6 +1,7 @@
 #include "host_capabilities.h"
 
 #include <QFile>
+#include <QDir>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringList>
@@ -121,8 +122,22 @@ LinuxMemoryInfo readLinuxMemoryInfo()
         QString::fromLatin1(meminfo.readAll()));
 
 #ifdef Q_OS_LINUX
-    QFile limitFile(QStringLiteral("/sys/fs/cgroup/memory.max"));
-    QFile currentFile(QStringLiteral("/sys/fs/cgroup/memory.current"));
+    QString cgroupDirectory = QStringLiteral("/sys/fs/cgroup");
+    QFile selfCgroup(QStringLiteral("/proc/self/cgroup"));
+    if (selfCgroup.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QStringList groups = QString::fromLatin1(selfCgroup.readAll())
+                                       .split(QLatin1Char('\\n'));
+        for (const QString &group : groups) {
+            if (group.startsWith(QStringLiteral("0::"))) {
+                const QString relative = group.mid(3).trimmed();
+                if (!relative.isEmpty() && relative != QStringLiteral("/"))
+                    cgroupDirectory = QDir(cgroupDirectory).filePath(relative.mid(1));
+                break;
+            }
+        }
+    }
+    QFile limitFile(QDir(cgroupDirectory).filePath(QStringLiteral("memory.max")));
+    QFile currentFile(QDir(cgroupDirectory).filePath(QStringLiteral("memory.current")));
     if (limitFile.open(QIODevice::ReadOnly | QIODevice::Text) &&
         currentFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
         const QByteArray limitText = limitFile.readAll().trimmed();
