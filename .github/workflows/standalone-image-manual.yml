@@ -82,6 +82,7 @@ jobs:
           network-manager
           openssh-client
           qemu-system-x86
+          qemu-system-gui
           qemu-utils
           ovmf
           qt6-base-dev
@@ -93,6 +94,7 @@ jobs:
           pciutils
           usbutils
           EOF
+              grep -qx 'qemu-system-gui' standalone/live-build/config/package-lists/darwinos-host.list.chroot
 
               # Live-build executes this hook inside the target rootfs.
               chmod 0755 standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
