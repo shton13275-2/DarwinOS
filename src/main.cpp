@@ -22,6 +22,7 @@
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
@@ -261,6 +262,13 @@ int main(int argc, char *argv[])
         QStringLiteral("Manage virtual machine configurations"), central);
     auto *hostStatus = new QLabel(QStringLiteral("Checking host capabilities..."), central);
     hostStatus->setWordWrap(true);
+    hostStatus->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    auto *hostStatusScroll = new QScrollArea(central);
+    hostStatusScroll->setWidget(hostStatus);
+    hostStatusScroll->setWidgetResizable(true);
+    hostStatusScroll->setFrameShape(QFrame::NoFrame);
+    hostStatusScroll->setMinimumHeight(110);
+    hostStatusScroll->setMaximumHeight(190);
     auto *vmList = new QListWidget(central);
     vmList->setMinimumHeight(180);
     auto *status = new QLabel(central);
@@ -283,7 +291,7 @@ int main(int argc, char *argv[])
 
     layout->addWidget(title);
     layout->addWidget(subtitle);
-    layout->addWidget(hostStatus);
+    layout->addWidget(hostStatusScroll);
     layout->addWidget(vmList, 1);
     layout->addLayout(manageButtons);
     layout->addWidget(status);
