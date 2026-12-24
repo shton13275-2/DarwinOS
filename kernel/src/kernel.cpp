@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stddef.h>
 
 namespace {
 constexpr uint64_t start_id[4] = {0xf6b8f4b39de7d1aeULL,0xfab91a6940fcb9cfULL,0x785c6ed015d3e316ULL,0x181e920a7852b9d9ULL};
@@ -11,9 +12,21 @@ struct Framebuffer;
 struct FramebufferResponse { uint64_t revision, count; Framebuffer **framebuffers; };
 struct FramebufferRequest { uint64_t id[4]; uint64_t revision; FramebufferResponse *response; };
 struct Framebuffer {
-    uint64_t revision; void *address; uint64_t width, height, pitch;
-    uint16_t bpp; uint8_t memory_model, red_size, red_shift, green_size, green_shift, blue_size, blue_shift;
+    void *address;
+    uint64_t width, height, pitch;
+    uint16_t bpp;
+    uint8_t memory_model, red_size, red_shift, green_size, green_shift, blue_size, blue_shift;
+    uint8_t unused[7];
+    uint64_t edid_size;
+    void *edid;
+    uint64_t mode_count;
+    void **modes;
+    uint64_t upright_rotation;
 };
+static_assert(offsetof(Framebuffer, width) == 8);
+static_assert(offsetof(Framebuffer, bpp) == 32);
+static_assert(offsetof(Framebuffer, edid_size) == 48);
+static_assert(sizeof(Framebuffer) == 88);
 struct MemoryMapEntry { uint64_t base, length, type; };
 struct MemoryMapResponse { uint64_t revision, count; MemoryMapEntry **entries; };
 struct MemoryMapRequest { uint64_t id[4]; uint64_t revision; MemoryMapResponse *response; };
@@ -38,7 +51,7 @@ void hex(uint64_t v){
  for(int shift=60;shift>=0;shift-=4){uint8_t n=(v>>shift)&15;if(n||begun||shift==0){putc(d[n]);begun=true;}}
 }
 void clear_framebuffer(Framebuffer *fb){
- if(!fb||!fb->address||fb->bpp!=32||!fb->width||!fb->height)return;
+ if(!fb||!fb->address||fb->memory_model!=1||fb->bpp!=32||!fb->width||!fb->height||fb->pitch<fb->width*4)return;
  auto *p=static_cast<volatile uint32_t*>(fb->address); uint64_t stride=fb->pitch/4;
  for(uint64_t y=0;y<fb->height;++y)for(uint64_t x=0;x<fb->width;++x)p[y*stride+x]=0x00101828;
 }
@@ -50,7 +63,7 @@ extern "C" [[noreturn]] void kmain(){
  if(base_revision[2] != 0){write("ERROR: Limine base revision rejected\n");halt();}
  write("Limine protocol: ready\n");
  auto *f=framebuffer_request.response;
- if(f&&f->count){auto *fb=f->framebuffers[0];clear_framebuffer(fb);write("Framebuffer ");hex(fb->width);write(" x ");hex(fb->height);write(" bpp ");hex(fb->bpp);write("\n");}
+ if(f&&f->count&&f->framebuffers&&f->framebuffers[0]){auto *fb=f->framebuffers[0];clear_framebuffer(fb);write("Framebuffer ");hex(fb->width);write(" x ");hex(fb->height);write(" pitch ");hex(fb->pitch);write(" bpp ");hex(fb->bpp);write(" model ");hex(fb->memory_model);write("\n");}
  else write("Framebuffer unavailable\n");
  auto *m=memmap_request.response;
  if(m){write("Memory map entries ");hex(m->count);write("\n");for(uint64_t i=0;i<m->count;++i){auto *e=m->entries[i];write("base ");hex(e->base);write(" length ");hex(e->length);write(" type ");hex(e->type);write("\n");}}
