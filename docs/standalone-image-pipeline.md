@@ -13,7 +13,7 @@ The `Standalone Linux Image` workflow builds a Debian 13 (trixie) amd64 live ISO
 
 ## Run it
 
-Open GitHub Actions, select **Standalone Linux Image**, and choose **Run workflow** on the `feat/standalone-image-pipeline` branch.
+Open GitHub Actions, select **Standalone Linux Image (Manual)** on `main`, and choose **Run workflow**. Keep `source_branch` set to `feat/standalone-kvm-memory-guard` so the image contains the Linux KVM backend and host-memory guard.
 
 ## Important limitations
 
