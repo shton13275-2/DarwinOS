@@ -1,0 +1,91 @@
+name: Standalone UEFI Boot Test
+
+on:
+  workflow_run:
+    workflows: ["Standalone Linux Image (Manual)"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful ISO Build CI run ID containing DarwinOS-Debian13-host-iso"
+        required: true
+        type: string
+      source_branch:
+        description: "Branch containing the UEFI smoke-test script"
+        required: true
+        default: "feat/standalone-image-pipeline"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: darwinos-uefi-boot-${{ inputs.source_run_id || github.event.workflow_run.id || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  boot-iso-with-uefi:
+    name: Boot existing ISO with OVMF and QEMU TCG
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout boot-test source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch || 'feat/standalone-image-pipeline' }}
+
+      - name: Download ISO from Build CI
+        uses: actions/download-artifact@v4
+        with:
+          name: DarwinOS-Debian13-host-iso
+          path: dist
+          run-id: ${{ inputs.source_run_id || github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify downloaded ISO
+        run: |
+          set -euo pipefail
+          test -s dist/DarwinOS-Debian13-host-prototype-amd64.iso
+          test -s dist/boot-catalog.txt
+          test -s dist/iso-file-list.txt
+          sha256sum dist/DarwinOS-Debian13-host-prototype-amd64.iso
+
+      - name: Install UEFI smoke-test tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86 ovmf
+
+      - name: Boot ISO with UEFI and QEMU TCG
+        run: |
+          set -euo pipefail
+          ovmf_dir="/usr/share/OVMF"
+          ovmf_code="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_CODE_4M.fd' -print -quit)"
+          ovmf_vars="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_VARS_4M.fd' -print -quit)"
+          if [ -z "$ovmf_code" ] || [ -z "$ovmf_vars" ]; then
+            ovmf_code="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_CODE.fd' -print -quit)"
+            ovmf_vars="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_VARS.fd' -print -quit)"
+          fi
+          test -n "$ovmf_code"
+          test -n "$ovmf_vars"
+          python3 tests/qemu-uefi-boot-smoke.py \
+            --iso dist/DarwinOS-Debian13-host-prototype-amd64.iso \
+            --ovmf-code "$ovmf_code" \
+            --ovmf-vars "$ovmf_vars" \
+            --report dist/qemu-uefi-smoke-report.json \
+            --serial-log dist/qemu-uefi-serial.log \
+            --screenshot dist/qemu-uefi-screen.ppm \
+            --timeout 180
+
+      - name: Upload UEFI boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-UEFI-boot-diagnostics
+          path: |
+            dist/qemu-uefi-screen.ppm
+            dist/qemu-uefi-serial.log
+            dist/qemu-uefi-smoke-report.json
+          if-no-files-found: warn
+          retention-days: 14
