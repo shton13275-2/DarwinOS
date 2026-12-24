@@ -867,6 +867,11 @@ private slots:
         host.virtualizationAvailableToWindows = true;
         host.whpxFeatureState = WHPXFeatureState::Enabled;
         QVERIFY(host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Unknown;
+        QVERIFY(host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Disabled;
+        QVERIFY(!host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Enabled;
 
         host.virtualizationAvailableToWindows = false;
         QVERIFY(!host.canUseWHPX());
