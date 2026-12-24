@@ -13,7 +13,7 @@ for group in video audio input kvm tty dialout; do
 done
 
 home_dir="$(getent passwd darwinos | cut -d: -f6)"
-chmod 0755 /usr/local/bin/darwinos-host-diagnostics
+chmod 0755 /usr/local/bin/darwinos-host-diagnostics\nchmod 0755 /usr/local/sbin/darwinos-firstboot-setup
 install -d -o darwinos -g darwinos "$home_dir"
 
 # Keep login-shell startup passive. The graphical session is owned by the
@@ -41,7 +41,7 @@ wait "$app_pid"
 XINIT
 
 install -d /etc/systemd/system/multi-user.target.wants
-ln -sfn ../darwinos-firstboot.service /etc/systemd/system/multi-user.target.wants/darwinos-firstboot.service
+ln -sfn ../darwinos-firstboot.service /etc/systemd/system/multi-user.target.wants/darwinos-firstboot.service\nif [ -e /lib/systemd/system/NetworkManager.service ]; then\n    ln -sfn /lib/systemd/system/NetworkManager.service /etc/systemd/system/multi-user.target.wants/NetworkManager.service\nfi
 ln -sfn ../darwinos-desktop.service /etc/systemd/system/multi-user.target.wants/darwinos-desktop.service
 
 chown darwinos:darwinos "$home_dir/.bash_profile" "$home_dir/.xinitrc"
