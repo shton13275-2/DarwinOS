@@ -1,9 +1,6 @@
 name: Standalone Linux Image (Manual)
-# Keep this workflow on main so push-based CI can validate the feature-branch pipeline.
-# The pipeline source is checked out separately so fixes on the source branch are tested.
-# EFI bootloader validation checks the El Torito image; OVMF verifies actual boot.
-# Source branch fixes are picked up by the manual/push validation run.
-# QMP smoke-test connection handling is maintained in the selected source branch.
+# ISO creation and structural validation only. UEFI boot is handled by
+# standalone-uefi-boot.yml so boot retries never rebuild the ISO.
 
 on:
   push:
@@ -40,12 +37,11 @@ jobs:
         run: |
           set -euo pipefail
           test -f scripts/validate-standalone-iso.sh
-          test -f tests/qemu-uefi-boot-smoke.py
 
-      - name: Install UEFI smoke-test tooling
+      - name: Install ISO validation tooling
         run: |
           sudo apt-get update
-          sudo apt-get install --yes qemu-system-x86 ovmf xorriso mtools
+          sudo apt-get install --yes xorriso mtools
 
       - name: Build Debian 13 live image in native Debian environment
         run: |
@@ -108,46 +104,14 @@ jobs:
           set -euo pipefail
           iso="dist/DarwinOS-Debian13-host-prototype-amd64.iso"
           bash scripts/validate-standalone-iso.sh "$iso" dist/boot-catalog.txt dist/iso-file-list.txt
-          qemu-system-x86_64 --version | head -n 1
-
-      - name: Boot ISO with UEFI and QEMU TCG
-        run: |
-          set -euo pipefail
-          ovmf_dir="/usr/share/OVMF"
-          ovmf_code="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_CODE_4M.fd' -print -quit)"
-          ovmf_vars="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_VARS_4M.fd' -print -quit)"
-          if [ -z "$ovmf_code" ] || [ -z "$ovmf_vars" ]; then
-            ovmf_code="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_CODE.fd' -print -quit)"
-            ovmf_vars="$(find "$ovmf_dir" -maxdepth 1 -type f -name 'OVMF_VARS.fd' -print -quit)"
-          fi
-          test -n "$ovmf_code"
-          test -n "$ovmf_vars"
-          python3 tests/qemu-uefi-boot-smoke.py \
-            --iso dist/DarwinOS-Debian13-host-prototype-amd64.iso \
-            --ovmf-code "$ovmf_code" \
-            --ovmf-vars "$ovmf_vars" \
-            --report dist/qemu-uefi-smoke-report.json \
-            --serial-log dist/qemu-uefi-serial.log \
-            --screenshot dist/qemu-uefi-screen.ppm \
-            --timeout 180
-
-      - name: Upload standalone host prototype and diagnostics
-        if: always()
+      
+      - name: Upload ISO artifact for independent boot testing
         uses: actions/upload-artifact@v4
         with:
-          name: DarwinOS-Debian13-host-prototype-amd64
-          path: dist/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Upload compact UEFI boot diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: DarwinOS-UEFI-boot-diagnostics
+          name: DarwinOS-Debian13-host-iso
           path: |
-            dist/qemu-uefi-screen.ppm
-            dist/qemu-uefi-serial.log
-            dist/qemu-uefi-smoke-report.json
-          if-no-files-found: warn
+            dist/DarwinOS-Debian13-host-prototype-amd64.iso
+            dist/boot-catalog.txt
+            dist/iso-file-list.txt
+          if-no-files-found: error
           retention-days: 14
