@@ -6,7 +6,7 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$OpenCoreVersion = "1.0.8",
     [string]$BoardId = "Mac-CFF7D910A743CAAF",
-    [string]$MachineId = "00000000000000000"
+    [string]$Mlb = "00000000000000000"
 )
 
 $ErrorActionPreference = "Stop"
@@ -59,7 +59,7 @@ if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
 if ($BoardId -notmatch '^Mac-[A-Fa-f0-9]{16}$') {
     throw "BoardId must look like Mac- followed by 16 hexadecimal characters."
 }
-if ($MachineId -notmatch '^[A-Za-z0-9]{1,32}$') {
+if ($Mlb -notmatch '^[A-Za-z0-9]{1,32}$') {
     throw "MachineId contains unsupported characters."
 }
 
@@ -136,7 +136,7 @@ if (Test-RecoveryPair -Directory $recoveryDestination) {
         Write-Step "Running macrecovery.py for Tahoe (latest catalog)..."
         Push-Location $output
         try {
-            & $python $macrecovery -b $BoardId -m $MachineId -os latest download
+            & $python $macrecovery -b $BoardId -m $Mlb -os latest download
             $downloadExitCode = $LASTEXITCODE
         } finally {
             Pop-Location
