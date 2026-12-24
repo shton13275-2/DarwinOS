@@ -13,6 +13,7 @@ for group in video audio input kvm tty dialout; do
 done
 
 home_dir="$(getent passwd darwinos | cut -d: -f6)"
+chmod 0755 /usr/local/bin/darwinos-host-diagnostics
 install -d -o darwinos -g darwinos "$home_dir"
 
 # Keep login-shell startup passive. The graphical session is owned by the
