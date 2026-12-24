@@ -148,6 +148,8 @@ def main() -> int:
         "boot_key_attempts": 0,
         "boot_key_responses": [],
         "kernel_started": False,
+        "desktop_session_started": False,
+        "darwinos_launcher_started": False,
     }
 
     with tempfile.TemporaryDirectory(prefix="darwinos-ovmf-") as temp_dir:
@@ -206,7 +208,15 @@ def main() -> int:
                         serial_text = ""
                     if "Linux version " in serial_text:
                         result["kernel_started"] = True
+                    if "DARWINOS_XINIT_STARTED" in serial_text:
+                        result["desktop_session_started"] = True
+                    if "DARWINOS_LAUNCHER_STARTING" in serial_text:
+                        result["darwinos_launcher_started"] = True
+                    if result["darwinos_launcher_started"]:
                         result["elapsed_seconds"] = round(time.monotonic() - started, 2)
+                        break
+                    if result["kernel_started"] and elapsed > 120:
+                        result["desktop_start_timeout"] = True
                         break
                 if process.poll() is not None:
                     result["qemu_exit_code"] = process.returncode
@@ -237,7 +247,7 @@ def main() -> int:
 
     result["screenshot"] = str(args.screenshot)
     args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    if not result["kernel_started"]:
+    if not result["kernel_started"] or not result["desktop_session_started"] or not result["darwinos_launcher_started"]:
         print(json.dumps(result, indent=2))
         return 1
 
