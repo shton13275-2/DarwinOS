@@ -3,6 +3,7 @@ name: Standalone Linux Image (Manual)
 # The pipeline source is checked out separately so fixes on the source branch are tested.
 # EFI bootloader validation checks the El Torito image; OVMF verifies actual boot.
 # Source branch fixes are picked up by the manual/push validation run.
+# QMP smoke-test connection handling is maintained in the selected source branch.
 
 on:
   push:
