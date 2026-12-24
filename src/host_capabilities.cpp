@@ -236,9 +236,12 @@ HostCapabilities HostCapabilities::detect()
 
 bool HostCapabilities::canUseWHPX() const
 {
+    // A non-elevated process may be unable to query optional-feature state
+    // even though WHPX is enabled. Treat Unknown as "probe at QEMU startup";
+    // an explicit Disabled result still blocks WHPX selection.
     return isWindows && qemuAvailable && qemuWHPXSupported &&
            (virtualizationAvailableToWindows || windowsHypervisorPresent) &&
-           whpxFeatureState == WHPXFeatureState::Enabled;
+           whpxFeatureState != WHPXFeatureState::Disabled;
 }
 
 bool HostCapabilities::canUseKVM() const
