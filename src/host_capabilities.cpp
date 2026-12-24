@@ -83,13 +83,38 @@ WHPXFeatureState detectWHPXFeatureState()
 #ifdef Q_OS_WIN
     // Query only; never enable or modify a Windows optional feature.
     // /English makes parsing stable across localized Windows installations.
-    const QString output = runProcessProbe(
-        QStringLiteral("dism.exe"),
+    // Prefer the Windows DISM binary by absolute path. QProcess does not
+    // inherit the same command-resolution behavior as an interactive shell
+    // in every packaged launch environment.
+    const QString windowsDirectory =
+        qEnvironmentVariable("WINDIR", QStringLiteral("C:/Windows"));
+    const QString dismPath =
+        QDir(windowsDirectory).filePath(QStringLiteral("System32/dism.exe"));
+    QString output = runProcessProbe(
+        dismPath,
         {QStringLiteral("/Online"), QStringLiteral("/Get-FeatureInfo"),
          QStringLiteral("/FeatureName:HypervisorPlatform"),
          QStringLiteral("/English")},
         5000, 30000);
-    return parseWHPXFeatureState(output);
+    WHPXFeatureState state = parseWHPXFeatureState(output);
+    if (state != WHPXFeatureState::Unknown)
+        return state;
+
+    // Fallback to the same Windows PowerShell feature API exposed to admins.
+    // Emit only the state token, avoiding localized DISM formatting.
+    output = runProcessProbe(
+        QStringLiteral("powershell.exe"),
+        {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+         QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+         QStringLiteral("-Command"),
+         QStringLiteral("(Get-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform).State.ToString()")},
+        10000, 45000);
+    const QString normalized = output.trimmed();
+    if (normalized.compare(QStringLiteral("Enabled"), Qt::CaseInsensitive) == 0)
+        return WHPXFeatureState::Enabled;
+    if (normalized.compare(QStringLiteral("Disabled"), Qt::CaseInsensitive) == 0)
+        return WHPXFeatureState::Disabled;
+    return WHPXFeatureState::Unknown;
 #else
     return WHPXFeatureState::Unknown;
 #endif
