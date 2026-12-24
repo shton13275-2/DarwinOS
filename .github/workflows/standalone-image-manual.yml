@@ -1,6 +1,7 @@
 name: Standalone Linux Image (Manual)
 # Desktop startup and launcher-liveness markers are validated by the downstream UEFI smoke test.
 # Keep the autologin drop-in uniquely ordered after live-config generated overrides.
+# Xorg/startx diagnostics are emitted to the serial log when the desktop handoff stalls.
 # ISO creation and structural validation only. UEFI boot is handled by
 # standalone-uefi-boot.yml so boot retries never rebuild the ISO.
 
