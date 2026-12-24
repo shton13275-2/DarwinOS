@@ -16,6 +16,10 @@ curl --fail --location --silent --show-error \
   --output "$ARCHIVE"
 echo "$LIMINE_SHA256  $ARCHIVE" | sha256sum --check --status
 tar -xJf "$ARCHIVE" -C "$TOOLS"
+MAKEFILE="$(find "$TOOLS" -name Makefile -print -quit)"
+if [[ -n "$MAKEFILE" ]]; then
+  make -C "$(dirname "$MAKEFILE")" -j"$(nproc)"
+fi
 
 find_file() {
   local name="$1"
@@ -28,7 +32,11 @@ find_file() {
   printf '%s' "$result"
 }
 
-LIMINE_BIN="$(find_file limine)"
+LIMINE_BIN="$(find "$TOOLS" -type f -name limine -perm /111 -print -quit)"
+if [[ -z "$LIMINE_BIN" ]]; then
+  echo "Limine host utility was not built from the binary release bundle" >&2
+  exit 1
+fi
 BOOTX64="$(find_file BOOTX64.EFI)"
 BIOS_SYS="$(find_file limine-bios.sys)"
 BIOS_CD="$(find_file limine-bios-cd.bin)"
