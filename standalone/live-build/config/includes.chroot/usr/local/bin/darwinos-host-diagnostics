@@ -48,6 +48,44 @@ else
     echo "KVM device: /dev/kvm NOT PRESENT"
 fi
 
+section "QEMU KVM acceleration initialization probe"
+if command -v qemu-system-x86_64 >/dev/null 2>&1 && [ -e /dev/kvm ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+    # Keep the guest CPUs paused: this checks that QEMU can initialize its KVM
+    # machine/vCPU state, without booting a guest or claiming guest execution.
+    python3 - <<'PY'
+import subprocess
+command = [
+    "qemu-system-x86_64",
+    "-machine", "q35,accel=kvm",
+    "-cpu", "host",
+    "-m", "128",
+    "-nodefaults",
+    "-display", "none",
+    "-serial", "none",
+    "-monitor", "none",
+    "-S",
+]
+try:
+    result = subprocess.run(
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, timeout=3, check=False,
+    )
+    print("KVM acceleration initialization: FAILED (QEMU exited early)")
+    print("QEMU exit code:", result.returncode)
+    if result.stdout:
+        print(result.stdout[-3000:])
+except subprocess.TimeoutExpired as error:
+    print("KVM acceleration initialization: PASSED (QEMU remained alive for 3 seconds)")
+    output = error.stdout or b""
+    if isinstance(output, bytes):
+        output = output.decode("utf-8", errors="replace")
+    if output:
+        print(output[-3000:])
+PY
+else
+    echo "KVM acceleration initialization: SKIPPED (QEMU or accessible /dev/kvm unavailable)"
+fi
+
 section "QEMU"
 if command -v qemu-system-x86_64 >/dev/null 2>&1; then
     qemu-system-x86_64 --version | head -n 1
