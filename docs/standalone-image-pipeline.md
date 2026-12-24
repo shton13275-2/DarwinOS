@@ -17,6 +17,16 @@ Open GitHub Actions, select **Standalone Linux Image (Manual)** on `main`, and c
 
 ## Latest automated boot validation (2026-12-24)
 
+- ISO build #38: [51516587001](https://github.com/shton13275-2/DarwinOS/actions/runs/51516587001) — successful. Debian 13 live image build, ISO structure validation, SHA-256 validation, and artifact upload all passed.
+- ISO artifact: `DarwinOS-Debian13-host-iso` (artifact ID `17739439122`, approximately 1.08 GB).
+- ISO SHA-256: `06bdf363899bc05663698d68538e23e530146f0f484adb3176b414164b8e22e2`.
+- UEFI smoke-test #22: [51517764928](https://github.com/shton13275-2/DarwinOS/actions/runs/51517764928) — successful using the ISO artifact from build #38. The workflow downloaded and verified that artifact, then booted it with OVMF and outer QEMU TCG.
+- The smoke test reported kernel startup, desktop-session startup, and DarwinOSLite remaining alive. The captured serial log includes the `DARWINOS_LAUNCHER_ALIVE` marker.
+- The #22 screenshot was downloaded and visually reviewed. The launcher is visible, the host diagnostic text is contained in a bounded scroll area, and the New VM, START, and STOP controls remain visible below it. This confirms the launcher layout fix from commit `857a0ebe09de8f2dd236555883ee26bd05644d25` in the automated UEFI desktop session.
+- Host diagnostics again reported Debian 13 x86_64, an `svm` virtualization flag, readable/writable `/dev/kvm`, KVM API version 12, QEMU 10.0.13, and QEMU's KVM accelerator availability. The paused-QEMU KVM initialization probe passed.
+- Important qualification: UEFI smoke-test #22 itself booted with outer QEMU **TCG**, not KVM. The KVM probe does not execute guest instructions. Actual KVM-accelerated guest execution on physical hardware remains unverified.
+
+
 - ISO build #37: [51513728690](https://github.com/shton13275-2/DarwinOS/actions/runs/51513728690) — successful. ISO structure and SHA-256 validation passed; the ISO artifact was uploaded.
 - ISO SHA-256: `f66b380fa3a07a329ecdc835a7d5d0a6ac29163450fa9b472d8ef52d89951374`.
 - UEFI smoke-test #21: [51514854306](https://github.com/shton13275-2/DarwinOS/actions/runs/51514854306) — successful using the artifact from build #37. The workflow downloaded the ISO from that exact build run, verified the expected files, and booted it with OVMF and outer QEMU TCG.
