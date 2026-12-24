@@ -906,6 +906,29 @@ private slots:
         QVERIFY(!host.canUseKVM());
     }
 
+    void linuxMemoryParserReadsTotalAndAvailableMemory()
+    {
+        const LinuxMemoryInfo memory = parseLinuxMemoryInfo(
+            QStringLiteral("MemTotal:       16384000 kB\\n"
+                           "MemFree:         1000000 kB\\n"
+                           "MemAvailable:   12288000 kB\\n"));
+        QCOMPARE(memory.totalMiB, quint64(16000));
+        QCOMPARE(memory.availableMiB, quint64(12000));
+    }
+
+    void linuxMemoryGuardKeepsHostReserve()
+    {
+        LinuxMemoryInfo memory;
+        memory.totalMiB = 32768;
+        memory.availableMiB = 12000;
+        QString reason;
+        QVERIFY(canAllocateGuestMemory(memory, 8192, 4096, &reason));
+        QVERIFY(reason.isEmpty());
+        QVERIFY(!canAllocateGuestMemory(memory, 9000, 4096, &reason));
+        QVERIFY(reason.contains(QStringLiteral("Not enough safe host memory")));
+        QVERIFY(!canAllocateGuestMemory({}, 4096, 2048, &reason));
+    }
+
     void hostCapabilitySummaryReportsKvmSignals()
     {
         HostCapabilities host;
