@@ -24,13 +24,13 @@ __attribute__((used,section(".limine_requests"))) volatile FramebufferRequest fr
 __attribute__((used,section(".limine_requests"))) volatile MemoryMapRequest memmap_request = {{mm_id[0],mm_id[1]},0,nullptr};
 __attribute__((used,section(".limine_requests_end"))) volatile uint64_t request_end[2] = {end_id[0],end_id[1]};
 
-inline void outb(uint16_t port,uint8_t value){ asm volatile("outb %0, %1"::"a"(value),"Nd"(port)); }
+inline void outb(uint16_t port,uint8_t value){ asm volatile("outb %0, %w1"::"a"(value),"Nd"(port)); }
 void serial_init(){
  outb(0x3f9,0); outb(0x3fb,0x80); outb(0x3f8,3); outb(0x3f9,0);
  outb(0x3fb,3); outb(0x3fa,0xc7); outb(0x3fc,0x0b);
 }
 void putc(char c){
- for(uint32_t i=0;i<1000000;++i){ uint8_t s; asm volatile("inb %1,%0":"=a"(s):"Nd"(0x3fd)); if(s&0x20){outb(0x3f8,(uint8_t)c);return;} }
+ for(uint32_t i=0;i<1000000;++i){ uint8_t s; asm volatile("inb %w1,%0":"=a"(s):"Nd"(0x3fd)); if(s&0x20){outb(0x3f8,(uint8_t)c);return;} }
 }
 void write(const char *s){ while(*s){if(*s=='\n')putc('\r');putc(*s++);} }
 void hex(uint64_t v){
