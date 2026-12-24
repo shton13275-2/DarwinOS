@@ -44,7 +44,7 @@ install -d -m 0750 \
 if [ "$apply_owner" = true ]; then
     chown -R darwinos:darwinos \
         "$home_dir/Documents" "$home_dir/Downloads" "$home_dir/VMs" \
-        "$home_dir/Assets" "$home_dir/Logs" "$home_dir/.config/darwinos" "$home_dir/.local/share/darwinos"
+        "$home_dir/Assets" "$home_dir/Logs" "$home_dir/.config" "$home_dir/.local"
 fi
 
 tmp_report="$report.tmp"
