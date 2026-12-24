@@ -13,7 +13,7 @@ on:
       source_branch:
         description: "Branch containing the UEFI smoke-test script"
         required: true
-        default: "feat/standalone-image-pipeline"
+        default: "feat/standalone-kvm-memory-guard"
         type: string
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
       - name: Checkout boot-test source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_branch || 'feat/standalone-image-pipeline' }}
+          ref: ${{ inputs.source_branch || 'feat/standalone-kvm-memory-guard' }}
 
       - name: Download ISO from Build CI
         uses: actions/download-artifact@v4
