@@ -17,10 +17,12 @@ Open GitHub Actions, select **Standalone Linux Image (Manual)** on `main`, and c
 
 ## Latest automated boot validation (2026-12-24)
 
-- ISO build run #34: [51509710069](https://github.com/shton13275-2/DarwinOS/actions/runs/51509710069) — successful; the ISO structure and checksum were validated and the ISO artifact was uploaded.
-- UEFI smoke-test run #19: [51510811424](https://github.com/shton13275-2/DarwinOS/actions/runs/51510811424) — successful using the ISO from build #34.
-- The smoke-test script exits successfully only when it observes all three serial markers: Linux kernel started, desktop session started, and DarwinOSLite remained alive. The run reported startup completion in 94.05 seconds.
-- The test used OVMF + QEMU TCG on a GitHub-hosted runner. It does not validate physical hardware, `/dev/kvm`, KVM acceleration, or macOS 26 guest boot. The screenshot artifact has been generated but has not yet been visually reviewed.
+- ISO build run #36: [51511807867](https://github.com/shton13275-2/DarwinOS/actions/runs/51511807867) — successful; ISO structure and checksum validation passed, and the ISO artifact was uploaded.
+- UEFI smoke-test run #20: [51512961672](https://github.com/shton13275-2/DarwinOS/actions/runs/51512961672) — successful using the ISO artifact produced by build #36.
+- The smoke-test script exits successfully only when it observes all three serial markers: Linux kernel started, desktop session started, and DarwinOSLite remained alive. Run #20 reported startup completion in 85.04 seconds.
+- The run #20 screenshot was downloaded and visually reviewed: the DarwinOS Lite launcher window is visible in the captured desktop.
+- The startup diagnostic report, collected inside the booted live image as the `darwinos` user, reported an x86_64 Debian 13 kernel, an `svm` CPU flag, approximately 1.75 GiB MemAvailable, readable/writable `/dev/kvm`, KVM API version 12, QEMU 10.0.13, and the `kvm` accelerator listed by QEMU. GTK and SDL display backends were also listed, and `qemu-system-gui` was installed.
+- Important qualification: run #20 itself booted the ISO with outer QEMU **TCG**, not KVM. The diagnostic demonstrates that the KVM device/API appeared accessible from this CI test environment, but it does not prove that a nested QEMU guest can execute with KVM acceleration, nor does it validate KVM on the target physical PC.
 ## Important limitations
 
 - The workflow is manual so a large ISO build does not consume CI minutes on every source change.
