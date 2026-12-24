@@ -4,7 +4,7 @@ name: Standalone Linux Image (Manual)
 
 on:
   push:
-    branches: [feat/standalone-kvm-memory-guard]
+    branches: [feat/standalone-image-pipeline]
     paths:
       - ".github/workflows/standalone-image-manual.yml"
   workflow_dispatch:
