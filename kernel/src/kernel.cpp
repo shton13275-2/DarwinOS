@@ -9,19 +9,19 @@ constexpr uint64_t mm_id[2] = {0x67cf3d9d378a806fULL,0xe304acdfc50c3c62ULL};
 
 struct Framebuffer;
 struct FramebufferResponse { uint64_t revision, count; Framebuffer **framebuffers; };
-struct FramebufferRequest { uint64_t id[2]; uint64_t revision; FramebufferResponse *response; };
+struct FramebufferRequest { uint64_t id[4]; uint64_t revision; FramebufferResponse *response; };
 struct Framebuffer {
     uint64_t revision; void *address; uint64_t width, height, pitch;
     uint16_t bpp; uint8_t memory_model, red_size, red_shift, green_size, green_shift, blue_size, blue_shift;
 };
 struct MemoryMapEntry { uint64_t base, length, type; };
 struct MemoryMapResponse { uint64_t revision, count; MemoryMapEntry **entries; };
-struct MemoryMapRequest { uint64_t id[2]; uint64_t revision; MemoryMapResponse *response; };
+struct MemoryMapRequest { uint64_t id[4]; uint64_t revision; MemoryMapResponse *response; };
 
 __attribute__((used,section(".limine_requests_start"))) volatile uint64_t request_start[4] = {start_id[0],start_id[1],start_id[2],start_id[3]};
 __attribute__((used,section(".limine_requests"))) volatile uint64_t base_revision[3] = {base_id[0],base_id[1],3};
-__attribute__((used,section(".limine_requests"))) volatile FramebufferRequest framebuffer_request = {{fb_id[0],fb_id[1]},0,nullptr};
-__attribute__((used,section(".limine_requests"))) volatile MemoryMapRequest memmap_request = {{mm_id[0],mm_id[1]},0,nullptr};
+__attribute__((used,section(".limine_requests"))) volatile FramebufferRequest framebuffer_request = {{0xc7b1dd30df4c8b88ULL,0x0a82e883a194f07bULL,fb_id[0],fb_id[1]},0,nullptr};
+__attribute__((used,section(".limine_requests"))) volatile MemoryMapRequest memmap_request = {{0xc7b1dd30df4c8b88ULL,0x0a82e883a194f07bULL,mm_id[0],mm_id[1]},0,nullptr};
 __attribute__((used,section(".limine_requests_end"))) volatile uint64_t request_end[2] = {end_id[0],end_id[1]};
 
 inline void outb(uint16_t port,uint8_t value){ asm volatile("outb %0, %w1"::"a"(value),"Nd"(port)); }
