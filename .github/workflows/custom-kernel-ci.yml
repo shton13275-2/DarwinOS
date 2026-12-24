@@ -1,0 +1,55 @@
+name: Custom Kernel CI
+
+on:
+  push:
+    branches: [feat/custom-kernel-prototype]
+    paths:
+      - "kernel/**"
+      - "scripts/build-kernel.sh"
+      - "docs/custom-kernel-roadmap.md"
+      - ".github/workflows/custom-kernel-ci.yml"
+  pull_request:
+    branches: [feat/custom-kernel-prototype]
+    paths:
+      - "kernel/**"
+      - "scripts/build-kernel.sh"
+      - ".github/workflows/custom-kernel-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-custom-kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-kernel:
+    name: Build and inspect x86-64 kernel ELF
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang lld binutils
+      - name: Build kernel
+        run: bash scripts/build-kernel.sh
+      - name: Validate symbols and freestanding ELF
+        run: |
+          set -euo pipefail
+          nm -n build/kernel/kernel.elf | grep -q ' kmain$'
+          nm -n build/kernel/kernel.elf | grep -q 'base_revision_request'
+          nm -n build/kernel/kernel.elf | grep -q 'framebuffer_request'
+          nm -n build/kernel/kernel.elf | grep -q 'memmap_request'
+          if readelf -d build/kernel/kernel.elf 2>/dev/null | grep -q 'NEEDED'; then
+            echo "Unexpected dynamic dependency in kernel ELF"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-custom-kernel-elf
+          path: build/kernel/kernel.elf
+          if-no-files-found: error
+          retention-days: 14
