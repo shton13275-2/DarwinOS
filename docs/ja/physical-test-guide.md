@@ -106,7 +106,15 @@ DarwinOSの端末を開き、診断スクリプトを実行する。
 /usr/local/bin/darwinos-host-diagnostics
 ```
 
-初回起動時には自動セットアップも実行され、`~/Documents`、`~/Downloads`、`~/VMs`、`~/Assets`、`~/Logs` などの作業用ディレクトリが準備される。初回セットアップ結果は `~/DarwinOS-firstboot-report.txt` に記録される。\n\n```bash\ncat ~/DarwinOS-firstboot-report.txt\n```\n\nこのレポートはLiveセッション内の状態確認用。永続化オーバーレイや専用データ領域をまだ構成していないため、再起動後の保持は保証されない。\n\nホスト詳細診断スクリプトは次のレポートを作成する。
+初回起動時には自動セットアップも実行され、`~/Documents`、`~/Downloads`、`~/VMs`、`~/Assets`、`~/Logs` などの作業用ディレクトリが準備される。初回セットアップ結果は `~/DarwinOS-firstboot-report.txt` に記録される。
+
+```bash
+cat ~/DarwinOS-firstboot-report.txt
+```
+
+このレポートはLiveセッション内の状態確認用。永続化オーバーレイや専用データ領域をまだ構成していないため、再起動後の保持は保証されない。
+
+ホスト詳細診断スクリプトは次のレポートを作成する。
 
 ```text
 ~/DarwinOS-host-diagnostics.txt
