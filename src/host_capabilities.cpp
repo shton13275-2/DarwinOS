@@ -37,8 +37,9 @@ QString runProcessProbe(const QString &program, const QStringList &arguments,
         process.waitForFinished(500);
         return {};
     }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
-        return {};
+    // Keep stdout/stderr even on a non-zero exit code. DISM can emit a
+    // useful localized/English feature state alongside diagnostics; the
+    // caller's parser will accept only an explicit Enabled/Disabled state.
     return QString::fromLocal8Bit(process.readAll()).trimmed();
 }
 
@@ -87,7 +88,7 @@ WHPXFeatureState detectWHPXFeatureState()
         {QStringLiteral("/Online"), QStringLiteral("/Get-FeatureInfo"),
          QStringLiteral("/FeatureName:HypervisorPlatform"),
          QStringLiteral("/English")},
-        2000, 8000);
+        5000, 30000);
     return parseWHPXFeatureState(output);
 #else
     return WHPXFeatureState::Unknown;
