@@ -44,7 +44,20 @@ def validate_config_diagnostics(config, report):
             malformed.append(section + " (must be a dictionary)")
             continue
         for child in children:
-            if child in value and not isinstance(value[child], (dict, list)):
+            if child not in value:
+                continue
+            child_value = value[child]
+            # OpenCore schema includes scalar switches alongside collections.
+            expected = {
+                ("PlatformInfo", "UpdateSMBIOS"): bool,
+                ("PlatformInfo", "UpdateDataHub"): bool,
+                ("PlatformInfo", "UpdateNVRAM"): bool,
+                ("PlatformInfo", "UpdateSMBIOSMode"): str,
+            }.get((section, child))
+            if expected is not None:
+                if not isinstance(child_value, expected):
+                    malformed.append(section + " -> " + child + " (invalid type)")
+            elif not isinstance(child_value, (dict, list)):
                 malformed.append(section + " -> " + child + " (invalid type)")
     if malformed:
         add_check(report, "opencore-config-structure", "warning",
@@ -242,6 +255,9 @@ def validate_efi(root, report, ocvalidate=None):
         missing_drivers = []
         invalid_drivers = []
         for item in drivers:
+            # Disabled sample entries do not need a corresponding binary.
+            if isinstance(item, dict) and item.get("Enabled") is False:
+                continue
             value = item.get("Path") if isinstance(item, dict) else item
             if not isinstance(value, str) or not value.strip():
                 invalid_drivers.append(repr(item))
