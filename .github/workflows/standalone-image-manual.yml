@@ -55,6 +55,7 @@ jobs:
           grep -q 'DARWINOS_FIRSTBOOT_SETUP_COMPLETE' tests/qemu-uefi-boot-smoke.py
           grep -q 'first_boot_setup_complete' tests/qemu-uefi-boot-smoke.py
           grep -q 'DARWINOS_FIRSTBOOT_SETUP_COMPLETE.*ttyS0' standalone/live-build/config/includes.chroot/usr/local/sbin/darwinos-firstboot-setup
+          grep -q '.config/DarwinOS/DarwinOS Lite' standalone/live-build/config/includes.chroot/usr/local/sbin/darwinos-firstboot-setup
           sh -n standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
           grep -q 'ExecStart=/usr/bin/startx -- :0 vt1' standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
 
