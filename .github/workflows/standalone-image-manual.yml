@@ -1,7 +1,4 @@
 name: Standalone Linux Image (Manual)
-# Desktop startup and launcher-liveness markers are validated by the downstream UEFI smoke test.
-# Keep the autologin drop-in uniquely ordered after live-config generated overrides.
-# Xorg/startx diagnostics are emitted to the serial log when the desktop handoff stalls.
 # ISO creation and structural validation only. UEFI boot is handled by
 # standalone-uefi-boot.yml so boot retries never rebuild the ISO.
 
@@ -41,8 +38,9 @@ jobs:
           set -euo pipefail
           test -f scripts/validate-standalone-iso.sh
           test -f standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
-          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/getty@tty1.service.d/99-darwinos-autologin.conf
-          test ! -e standalone/live-build/config/includes.chroot/etc/systemd/system/getty@tty1.service.d/autologin.conf
+          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
+          sh -n standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
+          grep -q 'ExecStart=/usr/bin/startx -- :0 vt1' standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
 
       - name: Install ISO validation tooling
         run: |
@@ -122,7 +120,7 @@ jobs:
           set -euo pipefail
           iso="dist/DarwinOS-Debian13-host-prototype-amd64.iso"
           bash scripts/validate-standalone-iso.sh "$iso" dist/boot-catalog.txt dist/iso-file-list.txt
-      
+
       - name: Upload ISO artifact for independent boot testing
         uses: actions/upload-artifact@v4
         with:
