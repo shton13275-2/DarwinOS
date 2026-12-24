@@ -15,6 +15,12 @@ The `Standalone Linux Image` workflow builds a Debian 13 (trixie) amd64 live ISO
 
 Open GitHub Actions, select **Standalone Linux Image (Manual)** on `main`, and choose **Run workflow**. Keep `source_branch` set to `feat/standalone-kvm-memory-guard` so the image contains the Linux KVM backend and host-memory guard.
 
+## Latest automated boot validation (2026-12-24)
+
+- ISO build run #34: [51509710069](https://github.com/shton13275-2/DarwinOS/actions/runs/51509710069) — successful; the ISO structure and checksum were validated and the ISO artifact was uploaded.
+- UEFI smoke-test run #19: [51510811424](https://github.com/shton13275-2/DarwinOS/actions/runs/51510811424) — successful using the ISO from build #34.
+- The smoke-test script exits successfully only when it observes all three serial markers: Linux kernel started, desktop session started, and DarwinOSLite remained alive. The run reported startup completion in 94.05 seconds.
+- The test used OVMF + QEMU TCG on a GitHub-hosted runner. It does not validate physical hardware, `/dev/kvm`, KVM acceleration, or macOS 26 guest boot. The screenshot artifact has been generated but has not yet been visually reviewed.
 ## Important limitations
 
 - The workflow is manual so a large ISO build does not consume CI minutes on every source change.
