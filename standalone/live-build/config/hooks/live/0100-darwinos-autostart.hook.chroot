@@ -26,8 +26,16 @@ cat > "$home_dir/.xinitrc" <<'XINIT'
 #!/bin/sh
 (printf '%s\n' 'DARWINOS_XINIT_STARTED' > /dev/ttyS0) 2>/dev/null || true
 openbox-session &
-(printf '%s\n' 'DARWINOS_LAUNCHER_STARTING' > /dev/ttyS0) 2>/dev/null || true
-exec /usr/local/bin/DarwinOSLite
+/usr/local/bin/DarwinOSLite &
+app_pid=$!
+sleep 10
+if kill -0 "$app_pid" 2>/dev/null; then
+    (printf '%s\n' 'DARWINOS_LAUNCHER_ALIVE' > /dev/ttyS0) 2>/dev/null || true
+else
+    (printf '%s\n' 'DARWINOS_LAUNCHER_EXITED' > /dev/ttyS0) 2>/dev/null || true
+    exit 1
+fi
+wait "$app_pid"
 XINIT
 
 chown darwinos:darwinos "$home_dir/.bash_profile" "$home_dir/.xinitrc"
