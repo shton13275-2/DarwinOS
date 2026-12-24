@@ -870,6 +870,11 @@ private slots:
 
         host.virtualizationAvailableToWindows = false;
         QVERIFY(!host.canUseWHPX());
+        // An active Windows hypervisor can own VMX, making the firmware
+        // feature probe false even though virtualization is already active.
+        host.windowsHypervisorPresent = true;
+        QVERIFY(host.canUseWHPX());
+        host.windowsHypervisorPresent = false;
         host.virtualizationAvailableToWindows = true;
         host.whpxFeatureState = WHPXFeatureState::Disabled;
         QVERIFY(!host.canUseWHPX());
@@ -939,6 +944,7 @@ private slots:
 
         const QString summary = host.summary();
         QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows: yes")));
+        QVERIFY(summary.contains(QStringLiteral("Windows hypervisor present: no")));
         QVERIFY(summary.contains(QStringLiteral("WHPX Windows optional feature: enabled")));
         QVERIFY(summary.contains(QStringLiteral("WHPX support in QEMU build: not detected")));
         QVERIFY(summary.contains(QStringLiteral("QEMU emulator version 9.2.0")));
