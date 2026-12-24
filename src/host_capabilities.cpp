@@ -90,7 +90,7 @@ WHPXFeatureState detectWHPXFeatureState()
 LinuxMemoryInfo parseLinuxMemoryInfo(const QString &contents)
 {
     LinuxMemoryInfo result;
-    const QStringList lines = contents.split(QLatin1Char('\\n'));
+    const QStringList lines = contents.split(QLatin1Char('\n'));
     for (const QString &line : lines) {
         const qsizetype separator = line.indexOf(QLatin1Char(':'));
         if (separator < 0)
@@ -126,7 +126,7 @@ LinuxMemoryInfo readLinuxMemoryInfo()
     QFile selfCgroup(QStringLiteral("/proc/self/cgroup"));
     if (selfCgroup.open(QIODevice::ReadOnly | QIODevice::Text)) {
         const QStringList groups = QString::fromLatin1(selfCgroup.readAll())
-                                       .split(QLatin1Char('\\n'));
+                                       .split(QLatin1Char('\n'));
         for (const QString &group : groups) {
             if (group.startsWith(QStringLiteral("0::"))) {
                 const QString relative = group.mid(3).trimmed();
@@ -168,7 +168,7 @@ bool canAllocateGuestMemory(const LinuxMemoryInfo &memory, quint64 guestMiB,
             *reason = message;
         return false;
     };
-    if (memory.totalMiB == 0 || memory.availableMiB == 0)
+    if (memory.totalMiB == 0)
         return fail(QStringLiteral("Linux available-memory information is unavailable."));
     const quint64 safeGuestMiB = memory.availableMiB > hostReserveMiB
         ? memory.availableMiB - hostReserveMiB : 0;
@@ -359,6 +359,8 @@ QString HostCapabilities::summary() const
         result += QStringLiteral("\nKVM device (/dev/kvm): %1")
                       .arg(kvmDeviceAvailable ? QStringLiteral("accessible")
                                                : QStringLiteral("missing or inaccessible"));
+        result += QStringLiteral("\nHost memory: %1 MiB total, %2 MiB available")
+                      .arg(memoryTotalMiB).arg(memoryAvailableMiB);
     }
 
     result += QStringLiteral("\nQEMU: ");
