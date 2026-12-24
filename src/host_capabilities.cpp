@@ -1,11 +1,16 @@
 #include "host_capabilities.h"
 
 #include <QFile>
+#include <QDir>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QSysInfo>
 #include <cstring>
+#ifdef Q_OS_LINUX
+#include <linux/kvm.h>
+#include <sys/ioctl.h>
+#endif
 
 #ifdef Q_OS_WIN
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
@@ -82,6 +87,102 @@ WHPXFeatureState detectWHPXFeatureState()
 }
 }
 
+LinuxMemoryInfo parseLinuxMemoryInfo(const QString &contents)
+{
+    LinuxMemoryInfo result;
+    const QStringList lines = contents.split(QLatin1Char('\n'));
+    for (const QString &line : lines) {
+        const qsizetype separator = line.indexOf(QLatin1Char(':'));
+        if (separator < 0)
+            continue;
+        const QString key = line.left(separator).trimmed();
+        if (key != QStringLiteral("MemTotal") &&
+            key != QStringLiteral("MemAvailable"))
+            continue;
+        const QString value = line.mid(separator + 1).trimmed().section(
+            QLatin1Char(' '), 0, 0);
+        bool ok = false;
+        const quint64 kib = value.toULongLong(&ok);
+        if (!ok)
+            continue;
+        if (key == QStringLiteral("MemTotal"))
+            result.totalMiB = kib / 1024;
+        else
+            result.availableMiB = kib / 1024;
+    }
+    return result;
+}
+
+LinuxMemoryInfo readLinuxMemoryInfo()
+{
+    QFile meminfo(QStringLiteral("/proc/meminfo"));
+    if (!meminfo.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    LinuxMemoryInfo result = parseLinuxMemoryInfo(
+        QString::fromLatin1(meminfo.readAll()));
+
+#ifdef Q_OS_LINUX
+    QString cgroupDirectory = QStringLiteral("/sys/fs/cgroup");
+    QFile selfCgroup(QStringLiteral("/proc/self/cgroup"));
+    if (selfCgroup.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QStringList groups = QString::fromLatin1(selfCgroup.readAll())
+                                       .split(QLatin1Char('\n'));
+        for (const QString &group : groups) {
+            if (group.startsWith(QStringLiteral("0::"))) {
+                const QString relative = group.mid(3).trimmed();
+                if (!relative.isEmpty() && relative != QStringLiteral("/"))
+                    cgroupDirectory = QDir(cgroupDirectory).filePath(relative.mid(1));
+                break;
+            }
+        }
+    }
+    QFile limitFile(QDir(cgroupDirectory).filePath(QStringLiteral("memory.max")));
+    QFile currentFile(QDir(cgroupDirectory).filePath(QStringLiteral("memory.current")));
+    if (limitFile.open(QIODevice::ReadOnly | QIODevice::Text) &&
+        currentFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QByteArray limitText = limitFile.readAll().trimmed();
+        bool limitOk = false;
+        const quint64 limitBytes = limitText.toULongLong(&limitOk);
+        bool currentOk = false;
+        const quint64 currentBytes =
+            currentFile.readAll().trimmed().toULongLong(&currentOk);
+        if (limitOk && currentOk && limitBytes > 0) {
+            const quint64 limitMiB = limitBytes / (1024 * 1024);
+            const quint64 remainingMiB =
+                currentBytes >= limitBytes ? 0 :
+                (limitBytes - currentBytes) / (1024 * 1024);
+            result.totalMiB = result.totalMiB == 0
+                ? limitMiB : qMin(result.totalMiB, limitMiB);
+            result.availableMiB = qMin(result.availableMiB, remainingMiB);
+        }
+    }
+#endif
+    return result;
+}
+
+bool canAllocateGuestMemory(const LinuxMemoryInfo &memory, quint64 guestMiB,
+                            quint64 hostReserveMiB, QString *reason)
+{
+    const auto fail = [reason](const QString &message) {
+        if (reason)
+            *reason = message;
+        return false;
+    };
+    if (memory.totalMiB == 0)
+        return fail(QStringLiteral("Linux available-memory information is unavailable."));
+    const quint64 safeGuestMiB = memory.availableMiB > hostReserveMiB
+        ? memory.availableMiB - hostReserveMiB : 0;
+    if (guestMiB > safeGuestMiB) {
+        return fail(QStringLiteral(
+            "Not enough safe host memory for this VM: guest requests %1 MiB, "
+            "%2 MiB is currently available, and DarwinOS reserves %3 MiB for the host.")
+            .arg(guestMiB).arg(memory.availableMiB).arg(hostReserveMiB));
+    }
+    if (reason)
+        reason->clear();
+    return true;
+}
+
 WHPXFeatureState parseWHPXFeatureState(const QString &output)
 {
     const QStringList lines = output.split(QLatin1Char('\n'));
@@ -143,12 +244,18 @@ HostCapabilities HostCapabilities::detect()
 
 #ifdef Q_OS_LINUX
     result.isLinux = true;
-    // Opening /dev/kvm read-write checks device presence and current-user access.
+    // Open /dev/kvm and query its API version to verify device access and kernel support.
     // The descriptor is closed immediately; this probe does not create a VM.
     QFile kvmDevice(QStringLiteral("/dev/kvm"));
     result.kvmDeviceAvailable = kvmDevice.open(QIODevice::ReadWrite);
-    if (result.kvmDeviceAvailable)
+    if (result.kvmDeviceAvailable) {
+        const int apiVersion = ioctl(kvmDevice.handle(), KVM_GET_API_VERSION, 0);
+        result.kvmDeviceAvailable = apiVersion == KVM_API_VERSION;
         kvmDevice.close();
+    }
+    const LinuxMemoryInfo memory = readLinuxMemoryInfo();
+    result.memoryTotalMiB = memory.totalMiB;
+    result.memoryAvailableMiB = memory.availableMiB;
 #endif
 
 #ifdef Q_OS_WIN
@@ -250,8 +357,10 @@ QString HostCapabilities::summary() const
 
     if (isLinux) {
         result += QStringLiteral("\nKVM device (/dev/kvm): %1")
-                      .arg(kvmDeviceAvailable ? QStringLiteral("accessible")
+                      .arg(kvmDeviceAvailable ? QStringLiteral("accessible (KVM API ready)")
                                                : QStringLiteral("missing or inaccessible"));
+        result += QStringLiteral("\nHost memory: %1 MiB total, %2 MiB available")
+                      .arg(memoryTotalMiB).arg(memoryAvailableMiB);
     }
 
     result += QStringLiteral("\nQEMU: ");

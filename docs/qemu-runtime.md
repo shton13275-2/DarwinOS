@@ -87,3 +87,14 @@ Useful upstream references: [VirtualSMC project](https://github.com/acidanthera/
 The GitHub Actions workflow runs `tests/qemu-qmp-smoke.py` on an Ubuntu runner. It starts QEMU with the `none` machine type and TCG acceleration, keeps the virtual CPU paused, negotiates QMP, checks `query-status`, and requests a clean shutdown.
 
 This verifies that the CI runner can launch QEMU and use its QMP control channel. It does **not** boot OpenCore, load a Recovery image, validate the DarwinOS-generated machine arguments, or prove that macOS 26 starts. The test intentionally requires no guest firmware, installer media, or macOS image. On success it writes a versioned JSON report containing the QEMU executable/version, UTC timestamp, explicit `guestBootAttempted: false`, and individual QMP check results. GitHub Actions uploads this report as the `DarwinOS-QEMU-diagnostics` artifact.
+
+
+## Standalone Linux KVM and host-memory protection
+
+On Linux, DarwinOS selects KVM only when QEMU is present, that QEMU binary advertises KVM support, and the current DarwinOS user can open `/dev/kvm` and obtain the expected KVM API version. Otherwise it uses TCG; it does not silently claim hardware acceleration. The live image adds the `darwinos` account to the `kvm` group when that group exists.
+
+Before launching a Linux guest, DarwinOS reads `MemAvailable` from `/proc/meminfo` and refuses a configuration that would leave less than a host reserve of the larger of 2 GiB or 20% of the effective memory total. It also honors a cgroup-v2 memory limit/current-use pair, so a constrained service does not mistake host-wide RAM for its own available budget. This is a conservative launch-time guard, not a hard reservation: QEMU allocates guest pages as they are used, and memory pressure can still change after launch. The VM's configured `memoryMiB` remains the guest's maximum RAM.
+
+The host-memory check is Linux-only and does not change Windows behavior. A failed check reports the current available memory and reserve rather than launching a VM likely to starve DarwinOS. Host RAM, KVM API access, and QEMU accelerator support are reported separately in the capability summary.
+
+This completes the Linux backend's launch-time KVM and memory-safety path at code level. Real-hardware acceptance still requires booting the generated image on the target PC, confirming `/dev/kvm`, and starting/stopping a disposable test VM before attempting macOS 26.
