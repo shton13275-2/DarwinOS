@@ -25,6 +25,7 @@ struct HostCapabilities
     bool isWindows = false;
     bool isLinux = false;
     bool virtualizationAvailableToWindows = false;
+    bool windowsHypervisorPresent = false;
     bool kvmDeviceAvailable = false;
     WHPXFeatureState whpxFeatureState = WHPXFeatureState::Unknown;
     QString qemuExecutable;
