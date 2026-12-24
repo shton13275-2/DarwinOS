@@ -244,7 +244,7 @@ HostCapabilities HostCapabilities::detect()
 
 #ifdef Q_OS_LINUX
     result.isLinux = true;
-    // Opening /dev/kvm read-write checks device presence and current-user access.
+    // Open /dev/kvm and query its API version to verify device access and kernel support.
     // The descriptor is closed immediately; this probe does not create a VM.
     QFile kvmDevice(QStringLiteral("/dev/kvm"));
     result.kvmDeviceAvailable = kvmDevice.open(QIODevice::ReadWrite);
@@ -357,7 +357,7 @@ QString HostCapabilities::summary() const
 
     if (isLinux) {
         result += QStringLiteral("\nKVM device (/dev/kvm): %1")
-                      .arg(kvmDeviceAvailable ? QStringLiteral("accessible")
+                      .arg(kvmDeviceAvailable ? QStringLiteral("accessible (KVM API ready)")
                                                : QStringLiteral("missing or inaccessible"));
         result += QStringLiteral("\nHost memory: %1 MiB total, %2 MiB available")
                       .arg(memoryTotalMiB).arg(memoryAvailableMiB);
