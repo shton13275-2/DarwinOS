@@ -101,7 +101,7 @@ The long-term standalone goal does **not** mean that macOS will run natively on 
 - [ ] Start and control a minimal test VM from the standalone host.
 - [x] Add a manual Debian 13 live-image build and structural-validation workflow to free CI; keep physical hardware tests separate. See [standalone-image-pipeline.md](standalone-image-pipeline.md).
 - [x] Add DarwinOS application packaging and automatic startup to the standalone image.
-- [ ] Complete the automated QEMU/TCG UEFI smoke test proving kernel, desktop-session, and DarwinOSLite startup.
+- [x] Complete the automated QEMU/TCG UEFI smoke test proving kernel, desktop-session, and DarwinOSLite startup (ISO build #34 / UEFI test #19, 2026-12-24).
 
 ### Milestone 0.11 — Standalone macOS VM runtime
 - [x] Select Linux KVM only when the QEMU build and the current user's KVM API access are verified; otherwise retain TCG fallback.
