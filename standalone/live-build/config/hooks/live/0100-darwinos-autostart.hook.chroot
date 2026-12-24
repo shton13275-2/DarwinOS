@@ -6,7 +6,7 @@ if ! id darwinos >/dev/null 2>&1; then
     useradd --create-home --shell /bin/bash darwinos
 fi
 
-for group in video audio input kvm tty; do
+for group in video audio input kvm tty dialout; do
     if getent group "$group" >/dev/null 2>&1; then
         usermod -aG "$group" darwinos
     fi
