@@ -84,7 +84,8 @@ WHPXFeatureState detectWHPXFeatureState()
 
 WHPXFeatureState parseWHPXFeatureState(const QString &output)
 {
-    const QStringList lines = output.split(QLatin1Char('\n'));
+    const QStringList lines = output.split(QLatin1Char('
+'));
     for (const QString &line : lines) {
         const QString trimmed = line.trimmed();
         const qsizetype separator = trimmed.indexOf(QLatin1Char(':'));
@@ -159,7 +160,13 @@ HostCapabilities HostCapabilities::detect()
     constexpr DWORD virtualFirmwareEnabledFeature = 21;
     result.virtualizationAvailableToWindows =
         IsProcessorFeaturePresent(virtualFirmwareEnabledFeature) != FALSE;
-    // PF_HYPERVISOR_PRESENT (34) reports an active hypervisor. When Hyper-V\n    // already owns VMX, PF_VIRT_FIRMWARE_ENABLED can be false even though\n    // virtualization is active and WHPX can be available to applications.\n    constexpr DWORD hypervisorPresentFeature = 34;\n    result.windowsHypervisorPresent =\n        IsProcessorFeaturePresent(hypervisorPresentFeature) != FALSE;\n    result.whpxFeatureState = detectWHPXFeatureState();
+    // PF_HYPERVISOR_PRESENT (34) reports an active hypervisor. When Hyper-V
+    // already owns VMX, PF_VIRT_FIRMWARE_ENABLED can be false even though
+    // virtualization is active and WHPX can be available to applications.
+    constexpr DWORD hypervisorPresentFeature = 34;
+    result.windowsHypervisorPresent =
+        IsProcessorFeaturePresent(hypervisorPresentFeature) != FALSE;
+    result.whpxFeatureState = detectWHPXFeatureState();
 #endif
 
     result.qemuExecutable = findQemuExecutable();
@@ -168,7 +175,8 @@ HostCapabilities HostCapabilities::detect()
             result.qemuExecutable, {QStringLiteral("--version")}, 1500, 2000);
         if (!version.isEmpty()) {
             result.qemuAvailable = true;
-            result.qemuVersion = version.section(QLatin1Char('\n'), 0, 0);
+            result.qemuVersion = version.section(QLatin1Char('
+'), 0, 0);
         }
 
         // This reports whether this QEMU binary was built with WHPX support.
@@ -208,7 +216,8 @@ QString HostCapabilities::summary() const
     QString result = QStringLiteral("Host: %1 (%2)")
                          .arg(operatingSystem, architecture);
 
-    result += QStringLiteral("\nCPU model: %1")
+    result += QStringLiteral("
+CPU model: %1")
                   .arg(cpuModel.isEmpty() ? QStringLiteral("unavailable") : cpuModel);
     if (isWindows) {
         if (cpuFeatureProbeAvailable) {
@@ -216,24 +225,29 @@ QString HostCapabilities::summary() const
                 return available ? QStringLiteral("available")
                                  : QStringLiteral("not exposed to Windows");
             };
-            result += QStringLiteral("\nWindows-visible CPU features: SSE4.2=%1, AVX=%2, AVX2=%3")
+            result += QStringLiteral("
+Windows-visible CPU features: SSE4.2=%1, AVX=%2, AVX2=%3")
                           .arg(availability(cpuSse42),
                                availability(cpuAvx),
                                availability(cpuAvx2));
         } else {
-            result += QStringLiteral("\nWindows-visible CPU features: unknown");
+            result += QStringLiteral("
+Windows-visible CPU features: unknown");
         }
         const bool virtualizationUsableOrActive =
             virtualizationAvailableToWindows || windowsHypervisorPresent;
-        result += QStringLiteral("\nCPU virtualization available to Windows: %1")
+        result += QStringLiteral("
+CPU virtualization available to Windows: %1")
                       .arg(virtualizationUsableOrActive
                                ? QStringLiteral("yes (firmware enabled or hypervisor active)")
                                : QStringLiteral("not detected"));
-        result += QStringLiteral("\nWindows hypervisor present: %1")
+        result += QStringLiteral("
+Windows hypervisor present: %1")
                       .arg(windowsHypervisorPresent ? QStringLiteral("yes")
                                                     : QStringLiteral("no"));
 
-        result += QStringLiteral("\nWHPX Windows optional feature: ");
+        result += QStringLiteral("
+WHPX Windows optional feature: ");
         switch (whpxFeatureState) {
         case WHPXFeatureState::Enabled:
             result += QStringLiteral("enabled");
@@ -246,36 +260,47 @@ QString HostCapabilities::summary() const
             break;
         }
     } else if (isLinux) {
-        result += QStringLiteral("\nLinux CPU feature details: not yet enumerated");
+        result += QStringLiteral("
+Linux CPU feature details: not yet enumerated");
     }
 
     if (isLinux) {
-        result += QStringLiteral("\nKVM device (/dev/kvm): %1")
+        result += QStringLiteral("
+KVM device (/dev/kvm): %1")
                       .arg(kvmDeviceAvailable ? QStringLiteral("accessible")
                                                : QStringLiteral("missing or inaccessible"));
     }
 
-    result += QStringLiteral("\nQEMU: ");
+    result += QStringLiteral("
+QEMU: ");
     if (qemuAvailable) {
         result += qemuVersion;
-        result += QStringLiteral("\nQEMU executable: %1").arg(qemuExecutable);
+        result += QStringLiteral("
+QEMU executable: %1").arg(qemuExecutable);
         if (isWindows) {
-        result += QStringLiteral("\nWHPX support in QEMU build: %1")
+        result += QStringLiteral("
+WHPX support in QEMU build: %1")
                       .arg(qemuWHPXSupported ? QStringLiteral("yes")
                                              : QStringLiteral("not detected"));
         }
         if (isLinux) {
-            result += QStringLiteral("\nKVM support in QEMU build: %1")
+            result += QStringLiteral("
+KVM support in QEMU build: %1")
                           .arg(qemuKvmSupported ? QStringLiteral("yes")
                                                 : QStringLiteral("not detected"));
         }
         if (!qemuCpuHelp.isEmpty()) {
             const QStringList cpuHelpLines =
-                qemuCpuHelp.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-            result += QStringLiteral("\nQEMU CPU model list (first 12 lines):\n%1")
-                          .arg(cpuHelpLines.mid(0, 12).join(QLatin1Char('\n')));
+                qemuCpuHelp.split(QLatin1Char('
+'), Qt::SkipEmptyParts);
+            result += QStringLiteral("
+QEMU CPU model list (first 12 lines):
+%1")
+                          .arg(cpuHelpLines.mid(0, 12).join(QLatin1Char('
+')));
         } else {
-            result += QStringLiteral("\nQEMU CPU model list: unavailable");
+            result += QStringLiteral("
+QEMU CPU model list: unavailable");
         }
     } else {
         result += QStringLiteral("qemu-system-x86_64 not found or could not be started.");
