@@ -177,6 +177,32 @@ class AssetValidatorTests(unittest.TestCase):
         self.assertEqual(schema["status"], "failed")
         self.assertIn("Invalid key", schema["detail"])
 
+    def test_disabled_driver_does_not_require_binary(self):
+        oc = self.efi_root / "EFI" / "OC"
+        config_path = oc / "config.plist"
+        config = plistlib.load(config_path.open("rb"))
+        config["UEFI"]["Drivers"].append({"Path": "ExFatDxe.efi", "Enabled": False})
+        with config_path.open("wb") as stream:
+            plistlib.dump(config, stream)
+        report = {"checks": []}
+        validator.validate_efi(self.efi_root, report)
+        result = next(item for item in report["checks"] if item["name"] == "opencore-drivers")
+        self.assertEqual(result["status"], "passed")
+
+    def test_platform_info_boolean_switch_is_valid(self):
+        config = {
+            "ACPI": {"Add": []},
+            "Kernel": {"Add": []},
+            "Misc": {"Boot": {}, "Debug": {}, "Entries": [], "Security": {}, "Tools": []},
+            "NVRAM": {"Add": {}, "Delete": {}, "LegacySchema": False},
+            "PlatformInfo": {"Generic": {}, "UpdateSMBIOS": True},
+            "UEFI": {"Drivers": [], "Entries": [], "Protocols": {}, "Quirks": {}},
+        }
+        report = {"checks": []}
+        validator.validate_config_diagnostics(config, report)
+        result = next(item for item in report["checks"] if item["name"] == "opencore-config-structure")
+        self.assertEqual(result["status"], "passed")
+
     def test_missing_configured_driver_is_reported(self):
         (self.efi_root / "EFI" / "OC" / "Drivers" / "OpenRuntime.efi").unlink()
         report = {"checks": []}
