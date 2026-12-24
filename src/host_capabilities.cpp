@@ -43,6 +43,19 @@ QString runProcessProbe(const QString &program, const QStringList &arguments,
 }
 
 #ifdef Q_OS_WIN
+bool detectWindowsHypervisorPresent()
+{
+    // Use the documented WMI/CIM property rather than an undocumented or
+    // architecture-dependent processor-feature index.
+    const QString output = runProcessProbe(
+        QStringLiteral("powershell.exe"),
+        {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+         QStringLiteral("-Command"),
+         QStringLiteral("(Get-CimInstance -ClassName Win32_ComputerSystem).HypervisorPresent")},
+        3000, 8000);
+    return output.compare(QStringLiteral("True"), Qt::CaseInsensitive) == 0;
+}
+
 QString detectCpuModel()
 {
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
@@ -73,7 +86,7 @@ WHPXFeatureState detectWHPXFeatureState()
         QStringLiteral("dism.exe"),
         {QStringLiteral("/Online"), QStringLiteral("/Get-FeatureInfo"),
          QStringLiteral("/FeatureName:HypervisorPlatform"),
-         QStringLiteral("/English"), QStringLiteral("/NoRestart")},
+         QStringLiteral("/English")},
         2000, 8000);
     return parseWHPXFeatureState(output);
 #else
@@ -159,12 +172,10 @@ HostCapabilities HostCapabilities::detect()
     constexpr DWORD virtualFirmwareEnabledFeature = 21;
     result.virtualizationAvailableToWindows =
         IsProcessorFeaturePresent(virtualFirmwareEnabledFeature) != FALSE;
-    // PF_HYPERVISOR_PRESENT (34) detects an active Windows hypervisor.
-    // VMX may already be owned by Hyper-V, so the firmware feature probe
-    // alone is not sufficient to determine whether WHPX can be used.
-    constexpr DWORD hypervisorPresentFeature = 34;
-    result.windowsHypervisorPresent =
-        IsProcessorFeaturePresent(hypervisorPresentFeature) != FALSE;
+    // Query the actual Windows hypervisor state through WMI. Do not use
+    // IsProcessorFeaturePresent(34): that index is not PF_HYPERVISOR_PRESENT
+    // on x86/x64 Windows SDKs.
+    result.windowsHypervisorPresent = detectWindowsHypervisorPresent();
     result.whpxFeatureState = detectWHPXFeatureState();
 #endif
 
