@@ -7,7 +7,6 @@ constexpr uint64_t base_id[2] = {0xf9562b2d5c95a6c8ULL,0x6a7b384944536bdcULL};
 constexpr uint64_t fb_id[2] = {0x9d5827dcd881dd75ULL,0xa3148604f6fab11bULL};
 constexpr uint64_t mm_id[2] = {0x67cf3d9d378a806fULL,0xe304acdfc50c3c62ULL};
 
-struct BaseRequest { uint64_t id[2]; uint64_t revision; uint64_t *response; };
 struct Framebuffer;
 struct FramebufferResponse { uint64_t revision, count; Framebuffer **framebuffers; };
 struct FramebufferRequest { uint64_t id[2]; uint64_t revision; FramebufferResponse *response; };
@@ -20,7 +19,7 @@ struct MemoryMapResponse { uint64_t revision, count; MemoryMapEntry **entries; }
 struct MemoryMapRequest { uint64_t id[2]; uint64_t revision; MemoryMapResponse *response; };
 
 __attribute__((used,section(".limine_requests_start"))) volatile uint64_t request_start[4] = {start_id[0],start_id[1],start_id[2],start_id[3]};
-__attribute__((used,section(".limine_requests"))) volatile BaseRequest base_revision_request = {{base_id[0],base_id[1]},3,nullptr};
+__attribute__((used,section(".limine_requests"))) volatile uint64_t base_revision[3] = {base_id[0],base_id[1],3};
 __attribute__((used,section(".limine_requests"))) volatile FramebufferRequest framebuffer_request = {{fb_id[0],fb_id[1]},0,nullptr};
 __attribute__((used,section(".limine_requests"))) volatile MemoryMapRequest memmap_request = {{mm_id[0],mm_id[1]},0,nullptr};
 __attribute__((used,section(".limine_requests_end"))) volatile uint64_t request_end[2] = {end_id[0],end_id[1]};
