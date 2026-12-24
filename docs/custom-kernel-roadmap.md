@@ -9,11 +9,11 @@ The initial target is x86-64 UEFI. Limine is the boot protocol/bootloader, not t
 ### K0 — Kernel entry and boot protocol
 - [x] Separate branch.
 - [x] Freestanding x86-64 kernel entry.
-- [x] Limine framebuffer and memory-map requests.
+- [ ] Limine framebuffer and memory-map responses verified (request layout fix committed; awaiting UEFI retest).
 - [x] COM1 diagnostics and boot-ready marker.
 - [x] ELF build and static validation in CI.
-- [ ] UEFI bootable ISO with pinned Limine release.
-- [ ] QEMU/OVMF boot and serial assertion for `DARWINOS_KERNEL_READY`.
+- [x] UEFI bootable ISO with pinned Limine release.
+- [x] QEMU/OVMF boot and serial assertion for `DARWINOS_KERNEL_READY`.
 
 ### K1 — CPU and memory
 - [ ] Define entry/ABI and kernel stack contract.
@@ -53,7 +53,7 @@ The initial target is x86-64 UEFI. Limine is the boot protocol/bootloader, not t
 - QEMU TCG boot proves kernel bring-up only, not physical compatibility or VMX/KVM support.
 - Prefer small subsystems with deterministic tests; avoid unrelated API additions.
 ## Current verification note (2026-12-24)
-- The kernel ELF and bootable ISO build successfully in GitHub Actions.
-- The previous OVMF smoke test did not reach the kernel: firmware rejected the optical boot entry with `Access Denied`, and no `DARWINOS_KERNEL_ENTRY` marker was emitted.
-- The UEFI workflow now uses the plain OVMF code image in stateless mode with SMM disabled, avoiding a pre-enrolled Secure Boot variable store. This is a test-harness change, not proof that the kernel boots; rerun `Custom Kernel UEFI Boot Test` manually and require all three serial markers before closing K0.
-- Keep K1 memory-management work blocked until K0 boot is reproducibly verified.
+- GitHub Actions run [#6](https://github.com/shton13275-2/DarwinOS/actions/runs/51505977278) successfully built the ISO and booted it with QEMU/OVMF. The serial log contained `DARWINOS_KERNEL_ENTRY`, `Limine protocol: ready`, and `DARWINOS_KERNEL_READY`.
+- The same log reported `Framebuffer unavailable` and `Memory map unavailable`. The cause was an incorrect request layout: Framebuffer and Memory Map request IDs omitted the two common-magic words and used `id[2]` instead of `id[4]`.
+- Commit `258c70fa21e2e465b9613e58c35968884172aa5b` corrects both request layouts and IDs to match the current Limine protocol header. A fresh UEFI run must verify non-null responses before K0 is complete.
+- K1 memory-management work remains blocked until the memory-map response is verified and safely parsed.
