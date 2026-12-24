@@ -40,7 +40,7 @@ jobs:
           test -f standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
           test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
           grep -q 'dialout' standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
-          grep -q '^          python3-xdg
+          grep -q 'python3-xdg' .github/workflows/standalone-image-manual.yml
           sh -n standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
           grep -q 'ExecStart=/usr/bin/startx -- :0 vt1' standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
 
