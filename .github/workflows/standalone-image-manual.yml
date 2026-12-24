@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           test -f scripts/validate-standalone-iso.sh
           test -f standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
-          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
+          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service\n          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-firstboot.service\n          test -f standalone/live-build/config/includes.chroot/usr/local/sbin/darwinos-firstboot-setup\n          test -f tests/firstboot-setup-smoke.sh\n          sh -n standalone/live-build/config/includes.chroot/usr/local/sbin/darwinos-firstboot-setup\n          sh tests/firstboot-setup-smoke.sh
           grep -q 'dialout' standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
           sh -n standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
           grep -q 'ExecStart=/usr/bin/startx -- :0 vt1' standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
