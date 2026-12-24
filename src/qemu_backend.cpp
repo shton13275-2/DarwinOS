@@ -1,18 +1,14 @@
 #include "qemu_backend.h"
+#include "qemu_executable_finder.h"
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include <QTimer>
 #include <utility>
 QemuBackend::QemuBackend(QString exe,QObject *p):QObject(p),m_executable(std::move(exe)){
- if(m_executable.isEmpty()){
-#ifdef Q_OS_WIN
- m_executable=QStandardPaths::findExecutable(QStringLiteral("qemu-system-x86_64.exe"));
-#else
- m_executable=QStandardPaths::findExecutable(QStringLiteral("qemu-system-x86_64"));
-#endif
- }}
+ if(m_executable.isEmpty())
+  m_executable=findQemuExecutable();
+}
 QemuBackend::~QemuBackend(){auto all=m_sessions;for(auto s:all){QObject::disconnect(s->process,nullptr,this,nullptr);QObject::disconnect(s->timer,nullptr,this,nullptr);s->timer->stop();if(s->process->state()!=QProcess::NotRunning){s->process->kill();s->process->waitForFinished(1000);}delete s;}}
 bool QemuBootAssets::isConfigured() const
 {
@@ -50,7 +46,7 @@ bool QemuBootAssets::isValid(QString *reason) const
 }
 QString QemuBackend::id()const{return QStringLiteral("qemu");}
 QString QemuBackend::displayName()const{return QStringLiteral("QEMU (%1)").arg(m_accelerator.toUpper());}
-bool QemuBackend::isAvailable(QString *r)const{QFileInfo f(m_executable);if(m_executable.isEmpty()||!f.exists()||!f.isFile()){if(r)*r=QStringLiteral("qemu-system-x86_64 was not found on PATH.");return false;}if(r)r->clear();return true;}
+bool QemuBackend::isAvailable(QString *r)const{QFileInfo f(m_executable);if(m_executable.isEmpty()||!f.exists()||!f.isFile()){if(r)*r=QStringLiteral("qemu-system-x86_64 was not found in standard install locations, PATH, or DARWINOS_QEMU_PATH.");return false;}if(r)r->clear();return true;}
 VmRuntimeState QemuBackend::state(const QString &id)const{auto i=m_sessions.constFind(id);return i==m_sessions.cend()?m_final.value(id,VmRuntimeState::Stopped):(*i)->state;}
 void QemuBackend::setAccelerator(const QString &a)
 {
