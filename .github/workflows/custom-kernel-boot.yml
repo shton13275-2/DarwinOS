@@ -37,10 +37,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/kernel/uefi-test
-          code="$(find /usr/share/OVMF -type f -name 'OVMF_CODE*.fd' | head -n 1)"
-          vars="$(find /usr/share/OVMF -type f -name 'OVMF_VARS*.fd' | head -n 1)"
+          # Use the non-Secure-Boot firmware: the prototype Limine EFI binary
+          # is not enrolled/signed for Secure Boot.
+          code="$(find /usr/share/OVMF -type f -name 'OVMF_CODE*.fd' \
+            ! -iname '*secboot*' ! -iname '*ms*' | sort | head -n 1)"
+          vars="$(find /usr/share/OVMF -type f -name 'OVMF_VARS*.fd' \
+            ! -iname '*secboot*' ! -iname '*ms*' | sort | head -n 1)"
           test -n "$code"
           test -n "$vars"
+          echo "OVMF code: $code"
+          echo "OVMF vars: $vars"
           cp "$vars" build/kernel/uefi-test/OVMF_VARS.fd
 
           set +e
