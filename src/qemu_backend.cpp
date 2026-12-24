@@ -1,4 +1,5 @@
 #include "qemu_backend.h"
+#include "host_capabilities.h"
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -131,6 +132,17 @@ void QemuBackend::startAsync(const VmConfig &c,Completion done){
  assets.systemDisk = c.systemDiskPath;
  assets.installerIso = c.installerIsoPath;
  QString e;if(!c.isValid(&e)||!isAvailable(&e)||!assets.isValid(&e)){if(done)done({false,e});return;}
+#ifdef Q_OS_LINUX
+ {
+  const LinuxMemoryInfo memory = readLinuxMemoryInfo();
+  const quint64 reserveMiB = qMax<quint64>(2048, memory.totalMiB / 5);
+  if (!canAllocateGuestMemory(memory, static_cast<quint64>(c.memoryMiB),
+                              reserveMiB, &e)) {
+   if(done)done({false,e});
+   return;
+  }
+ }
+#endif
  if(m_sessions.contains(c.id)){if(done)done({false,QStringLiteral("A QEMU process already exists for this VM.")});return;}
  auto s=new Session;s->start=std::move(done);s->process=new QProcess(this);s->timer=new QTimer(this);s->timer->setSingleShot(true);m_sessions.insert(c.id,s);m_final.remove(c.id);
  connect(s->process,&QProcess::readyReadStandardOutput,this,[this,id=c.id,s]{readQmp(id,s);});
