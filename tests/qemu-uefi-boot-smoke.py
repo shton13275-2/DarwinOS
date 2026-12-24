@@ -213,6 +213,8 @@ def main() -> int:
                         result["desktop_session_started"] = True
                     if "DARWINOS_LAUNCHER_ALIVE" in serial_text:
                         result["darwinos_launcher_alive"] = True
+                    if "DARWINOS_FIRSTBOOT_SETUP_COMPLETE" in serial_text:
+                        result["first_boot_setup_complete"] = True
                     if result["darwinos_launcher_alive"]:
                         result["elapsed_seconds"] = round(time.monotonic() - started, 2)
                         break
