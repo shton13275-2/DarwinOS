@@ -1,0 +1,16 @@
+[Unit]
+Description=DarwinOS first-boot host initialization
+Documentation=https://github.com/shton13275-2/DarwinOS
+After=local-fs.target systemd-tmpfiles-setup.service
+Before=darwinos-desktop.service
+ConditionPathExists=!/var/lib/darwinos/first-boot-v1.complete
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/darwinos-firstboot-setup
+RemainAfterExit=yes
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target
