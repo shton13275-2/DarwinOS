@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import shutil
 import socket
@@ -14,12 +15,12 @@ from pathlib import Path
 
 def qmp_read_message(sock: socket.socket, buffer: bytearray) -> dict:
     """Read one newline-delimited QMP JSON message."""
-    while b"\\n" not in buffer:
+    while b"\n" not in buffer:
         chunk = sock.recv(65536)
         if not chunk:
             raise ConnectionError("QMP socket closed before a complete response")
         buffer.extend(chunk)
-    line, _, remainder = buffer.partition(b"\\n")
+    line, _, remainder = buffer.partition(b"\n")
     buffer[:] = remainder
     return json.loads(line)
 
@@ -28,7 +29,7 @@ def qmp_command(sock: socket.socket, buffer: bytearray, execute: str, arguments:
     request = {"execute": execute}
     if arguments is not None:
         request["arguments"] = arguments
-    sock.sendall((json.dumps(request) + "\\r\\n").encode())
+    sock.sendall((json.dumps(request) + "\r\n").encode("utf-8"))
     while True:
         response = qmp_read_message(sock, buffer)
         if "return" in response:
@@ -37,26 +38,37 @@ def qmp_command(sock: socket.socket, buffer: bytearray, execute: str, arguments:
             raise RuntimeError(f"QMP {execute} failed: {response['error']}")
 
 
-def qmp_connect(qmp_socket: Path, timeout: float = 10) -> tuple[socket.socket, bytearray, dict]:
-    """Connect to QMP and negotiate capabilities, retrying while QEMU starts."""
+def qmp_connect(qmp_socket: Path, timeout: float = 30) -> tuple[socket.socket, bytearray, dict]:
+    """Wait for QEMU's Unix socket, connect in blocking mode, then negotiate QMP."""
     deadline = time.monotonic() + timeout
     last_error: Exception | None = None
     while time.monotonic() < deadline:
+        if not qmp_socket.exists():
+            time.sleep(0.2)
+            continue
+        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            connection.settimeout(5)
+            # Keep connect() blocking: timeout-mode sockets can surface EAGAIN
+            # on a not-yet-accepting Unix-domain QMP listener.
             connection.connect(str(qmp_socket))
+            connection.settimeout(5)
             buffer = bytearray()
             greeting = qmp_read_message(connection, buffer)
             if "QMP" not in greeting:
-                connection.close()
                 raise RuntimeError(f"Unexpected QMP greeting: {greeting}")
             qmp_command(connection, buffer, "qmp_capabilities")
             return connection, buffer, greeting
-        except (OSError, socket.timeout, ValueError, ConnectionError) as error:
+        except (OSError, socket.timeout, ValueError, ConnectionError, RuntimeError) as error:
             last_error = error
+            connection.close()
+            if isinstance(error, RuntimeError) and "Unexpected QMP greeting" in str(error):
+                raise
+            if isinstance(error, OSError) and error.errno not in (
+                errno.EAGAIN, errno.EWOULDBLOCK, errno.ECONNREFUSED, errno.ENOENT
+            ):
+                raise
             time.sleep(0.25)
-    raise TimeoutError(f"Could not connect to QMP: {last_error}")
+    raise TimeoutError(f"Could not connect/negotiate QMP within {timeout}s: {last_error}")
 
 
 def send_boot_enter(qmp_socket: Path) -> str:
@@ -97,7 +109,7 @@ def main() -> int:
     parser.add_argument("--report", type=Path, default=Path("dist/qemu-uefi-smoke-report.json"))
     parser.add_argument("--serial-log", type=Path, default=Path("dist/qemu-uefi-serial.log"))
     parser.add_argument("--screenshot", type=Path, default=Path("dist/qemu-uefi-screen.ppm"))
-    parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--boot-key-delay", type=float, default=8)
     args = parser.parse_args()
 
@@ -147,13 +159,13 @@ def main() -> int:
         started = time.monotonic()
         process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
-            boot_key_deadline = started + args.boot_key_delay
             while time.monotonic() - started < args.timeout:
                 elapsed = time.monotonic() - started
                 if not result["boot_key_sent"] and elapsed >= args.boot_key_delay:
                     try:
                         result["boot_key_response"] = send_boot_enter(qmp_socket)
                         result["boot_key_sent"] = True
+                        result["boot_key_sent_at_seconds"] = round(time.monotonic() - started, 2)
                     except (OSError, socket.timeout, ValueError, RuntimeError, ConnectionError, TimeoutError) as error:
                         result["boot_key_error"] = str(error)
                 if args.serial_log.exists():
@@ -193,7 +205,7 @@ def main() -> int:
         result["serial_log_bytes"] = 0
 
     result["screenshot"] = str(args.screenshot)
-    args.report.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+    args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if not result["kernel_started"]:
         print(json.dumps(result, indent=2))
         return 1
