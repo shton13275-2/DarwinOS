@@ -12,7 +12,7 @@ DARWINOS_TEST_ROOT="$temp_root" sh "$setup_script" | grep -q 'DARWINOS_FIRSTBOOT
 home="$temp_root/home/darwinos"
 marker="$temp_root/var/lib/darwinos/first-boot-v1.complete"
 test -s "$marker"
-for directory in Documents Downloads VMs Assets Logs .config/DarwinOS/DarwinOS Lite .local/share/DarwinOS/DarwinOS Lite; do
+for directory in Documents Downloads VMs Assets Logs ".config/DarwinOS/DarwinOS Lite" ".local/share/DarwinOS/DarwinOS Lite"; do
     test -d "$home/$directory"
 done
 test -s "$home/DarwinOS-firstboot-report.txt"
