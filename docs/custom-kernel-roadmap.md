@@ -52,3 +52,8 @@ The initial target is x86-64 UEFI. Limine is the boot protocol/bootloader, not t
 - Every milestone needs reproducible CI and tests.
 - QEMU TCG boot proves kernel bring-up only, not physical compatibility or VMX/KVM support.
 - Prefer small subsystems with deterministic tests; avoid unrelated API additions.
+## Current verification note (2026-12-24)
+- The kernel ELF and bootable ISO build successfully in GitHub Actions.
+- The previous OVMF smoke test did not reach the kernel: firmware rejected the optical boot entry with `Access Denied`, and no `DARWINOS_KERNEL_ENTRY` marker was emitted.
+- The UEFI workflow now uses the plain OVMF code image in stateless mode with SMM disabled, avoiding a pre-enrolled Secure Boot variable store. This is a test-harness change, not proof that the kernel boots; rerun `Custom Kernel UEFI Boot Test` manually and require all three serial markers before closing K0.
+- Keep K1 memory-management work blocked until K0 boot is reproducibly verified.
