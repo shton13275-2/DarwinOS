@@ -1,0 +1,28 @@
+[Unit]
+Description=DarwinOS graphical desktop
+Documentation=https://github.com/shton13275-2/DarwinOS
+After=systemd-user-sessions.service systemd-logind.service
+Conflicts=getty@tty1.service
+Before=getty@tty1.service
+Wants=systemd-logind.service
+
+[Service]
+Type=simple
+User=darwinos
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal+console
+StandardError=journal+console
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=no
+Environment=HOME=/home/darwinos
+WorkingDirectory=/home/darwinos
+ExecStartPre=+/bin/sh -c 'printf "%s\\n" DARWINOS_SYSTEMD_DESKTOP_STARTED > /dev/ttyS0'
+ExecStart=/usr/bin/startx -- :0 vt1
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
