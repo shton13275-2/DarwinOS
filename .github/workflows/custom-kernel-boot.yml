@@ -37,25 +37,28 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/kernel/uefi-test
-          # Use the non-Secure-Boot firmware: the prototype Limine EFI binary
-          # is not enrolled/signed for Secure Boot.
-          # Prefer the plain non-Secure-Boot OVMF pair. The 4M pair is a
-          # fallback for distributions that only ship the larger firmware.
-          code=/usr/share/OVMF/OVMF_CODE.fd
-          if [[ ! -f "$code" ]]; then
-            code=/usr/share/OVMF/OVMF_CODE_4M.fd
+          # Use a matched non-Secure-Boot OVMF code/vars pair. Do not use
+          # -bios here: OVMF is a UEFI pflash image, not a legacy PC BIOS.
+          code=/usr/share/OVMF/OVMF_CODE_4M.fd
+          vars_template=/usr/share/OVMF/OVMF_VARS_4M.fd
+          if [[ ! -f "$code" || ! -f "$vars_template" ]]; then
+            code=/usr/share/OVMF/OVMF_CODE.fd
+            vars_template=/usr/share/OVMF/OVMF_VARS.fd
           fi
-          if [[ ! -f "$code" ]]; then
-            echo "Could not find a non-Secure-Boot OVMF code image" >&2
+          if [[ ! -f "$code" || ! -f "$vars_template" ]]; then
+            echo "Could not find a matched non-Secure-Boot OVMF pair" >&2
             find /usr/share/OVMF -maxdepth 1 -type f -printf '%f\n' | sort
             exit 1
           fi
-          echo "OVMF code (stateless, Secure Boot disabled): $code"
+          echo "OVMF code: $code"
+          echo "OVMF vars template: $vars_template"
+          cp "$vars_template" build/kernel/uefi-test/OVMF_VARS.fd
 
           set +e
           timeout 35s qemu-system-x86_64 \
             -machine q35,smm=off -m 2G -cpu max \
-            -bios "$code" \
+            -drive if=pflash,format=raw,readonly=on,file="$code" \
+            -drive if=pflash,format=raw,file=build/kernel/uefi-test/OVMF_VARS.fd \
             -drive file=build/kernel/DarwinOS-custom-kernel-amd64.iso,media=cdrom,if=none,id=cdrom \
             -device ide-cd,drive=cdrom -boot order=d \
             -display none -monitor none \
