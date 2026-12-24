@@ -8,9 +8,20 @@ DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS 
 
 Windows版ランチャーは最初の開発・検証段階です。最終目標は、PCの電源投入後にUEFIからDarwinOSを直接起動し、DarwinOS自身がホスト環境となってmacOS仮想マシンを管理・実行できるようにすることです。最終利用時にWindowsのインストールは必要としません。
 
-これはmacOSをベアメタルで直接起動するという意味ではありません。DarwinOSが起動可能なホスト環境と仮想化基盤を提供し、その上でmacOSゲストを動かす構想です。スタンドアロン版のベースOS、ブート方式、仮想化バックエンドは未選定で、ロードマップのMilestone 0.9で比較・決定します。
+これはmacOSをベアメタルで直接起動するという意味ではありません。DarwinOSが起動可能なホスト環境と仮想化基盤を提供し、その上でmacOSゲストを動かす構想です。スタンドアロン版のホストOSはDebian 13 minimal amd64を暫定採用し、QEMU/KVMを使う方針です。UEFIブートチェーン、パーティション、更新・復旧方式はまだ確定していません。
 
-開発はWindows版から進め、macOS 26 Tahoeの起動検証を行った後、Windows依存部分を分離してスタンドアロン版へ進みます。詳細は [docs/roadmap.md](docs/roadmap.md) を参照してください。
+Windows版は開発・比較用として維持しつつ、現在はWindowsなしで起動するDebianベースのホストイメージも並行して開発しています。詳細は [docs/roadmap.md](docs/roadmap.md) を参照してください。
+
+## スタンドアロンホストの現在地
+
+- Debian 13 (trixie) amd64のUEFI live ISOをGitHub Actionsで生成。
+- DarwinOSLiteをLinux向けにビルドしてイメージへ格納し、起動時にグラフィカルセッションから自動起動。
+- QEMU、QEMU utilities、OVMF、Qt 6、Xorg、Openbox、NetworkManagerを同梱。
+- LinuxではQEMUがKVM対応で、実行ユーザーが`/dev/kvm`へアクセスできる場合だけKVMを選択し、それ以外はTCGへフォールバック。
+- ゲスト起動前に`MemAvailable`とcgroup v2のメモリ制限を確認し、ホスト用メモリを残す。
+- CIのUEFI/TCGテストはカーネル、デスクトップセッション、DarwinOSLiteプロセスの起動を検査。実機のKVM、デバイス互換性、macOS 26ゲスト起動はまだ未検証。
+
+このISOは開発用ライブイメージであり、インストーラやWindowsディスクを書き換えるものではありません。
 
 **現時点で macOS ゲストの起動成功は未確認です。** QEMU プロセスの起動・停止と QMP 管理に加え、OVMF ファームウェア、OpenCore ディスク、macOS 用仮想ディスク、任意のインストーラー ISO を接続する引数生成を実装しています。実際の OpenCore 起動・インストーラー表示・macOS インストールはまだ検証できていません。
 
