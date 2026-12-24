@@ -1,7 +1,7 @@
 [Unit]
 Description=DarwinOS graphical desktop
 Documentation=https://github.com/shton13275-2/DarwinOS
-After=systemd-user-sessions.service systemd-logind.service
+After=systemd-user-sessions.service systemd-logind.service darwinos-firstboot.service
 Conflicts=getty@tty1.service
 Before=getty@tty1.service
 Wants=systemd-logind.service
