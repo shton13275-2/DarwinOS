@@ -41,7 +41,7 @@ jobs:
           test -f scripts/validate-standalone-iso.sh
           test -f standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
           test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
-          test -f standalone/live-build/config/includes.chroot/usr/local/bin/darwinos-host-diagnostics
+          test -f standalone/live-build/config/includes.chroot/usr/local/bin/darwinos-host-diagnostics\n          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-firstboot.service\n          test -f standalone/live-build/config/includes.chroot/usr/local/sbin/darwinos-firstboot-setup\n          test -f tests/firstboot-setup-smoke.sh\n          sh -n standalone/live-build/config/includes.chroot/usr/local/sbin/darwinos-firstboot-setup\n          sh tests/firstboot-setup-smoke.sh
           sh -n standalone/live-build/config/includes.chroot/usr/local/bin/darwinos-host-diagnostics
           grep -q 'KVM acceleration initialization probe' standalone/live-build/config/includes.chroot/usr/local/bin/darwinos-host-diagnostics
           grep -q 'dialout' standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
