@@ -56,7 +56,7 @@ jobs:
               apt-get install --yes --no-install-recommends \
                 live-build debootstrap squashfs-tools xorriso \
                 grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
-                cmake g++ qt6-base-dev
+                cmake make g++ qt6-base-dev
 
               # Build the same Qt launcher for the Debian host, then stage it
               # into the live filesystem so the image is self-contained.
