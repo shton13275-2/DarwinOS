@@ -27,6 +27,7 @@ marker="$state_dir/first-boot-v1.complete"
 report="$home_dir/DarwinOS-firstboot-report.txt"
 
 if [ -f "$marker" ]; then
+    printf "%s\n" "DARWINOS_FIRSTBOOT_SETUP_ALREADY_COMPLETE" > /dev/ttyS0 2>/dev/null || true
     echo "DARWINOS_FIRSTBOOT_SETUP_ALREADY_COMPLETE"
     exit 0
 fi
@@ -86,4 +87,5 @@ if [ "$apply_owner" = true ]; then
 fi
 mv -f "$tmp_report" "$report"
 date -u '+%Y-%m-%dT%H:%M:%SZ' > "$marker"
+printf "%s\n" "DARWINOS_FIRSTBOOT_SETUP_COMPLETE" > /dev/ttyS0 2>/dev/null || true
 echo "DARWINOS_FIRSTBOOT_SETUP_COMPLETE"
