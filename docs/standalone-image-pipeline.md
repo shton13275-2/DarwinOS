@@ -35,7 +35,7 @@ Open GitHub Actions, select **Standalone Linux Image (Manual)** on `main`, and c
 
 ## Next acceptance steps
 
-1. Run the workflow and fix any live-build or ISO validation errors. The structural checks are centralized in `scripts/validate-standalone-iso.sh`.
-2. Review the automated OVMF + QEMU TCG serial log and fix any boot issues.
-3. Inspect the UEFI smoke-test serial log and screenshot to confirm the desktop is actually visible.
-4. Test UEFI boot, devices, `/dev/kvm` permissions, and a disposable Linux guest on a separate test drive on the target PC.
+1. Run the manual ISO workflow again to exercise the new startup probe that asks QEMU to initialize a paused VM with `-accel kvm`; this is a backend-initialization check, not proof of guest instruction execution.
+2. Review the resulting startup diagnostic report and distinguish a successful KVM API ioctl from a successful QEMU KVM initialization probe.
+3. Boot the ISO on the target PC and inspect UEFI boot, display, keyboard, storage, network, and `/dev/kvm` access.
+4. On the target PC, use a disposable Linux guest to verify actual KVM-accelerated guest execution before attempting the macOS 26 guest.
