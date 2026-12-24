@@ -47,7 +47,7 @@ void clear_framebuffer(Framebuffer *fb){
 
 extern "C" [[noreturn]] void kmain(){
  serial_init(); write("\nDarwinOS custom kernel\n"); write("DARWINOS_KERNEL_ENTRY\n");
- if(!base_revision_request.response){write("ERROR: Limine base revision rejected\n");halt();}
+ if(base_revision[2] != 0){write("ERROR: Limine base revision rejected\n");halt();}
  write("Limine protocol: ready\n");
  auto *f=framebuffer_request.response;
  if(f&&f->count){auto *fb=f->framebuffers[0];clear_framebuffer(fb);write("Framebuffer ");hex(fb->width);write(" x ");hex(fb->height);write(" bpp ");hex(fb->bpp);write("\n");}
