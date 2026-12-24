@@ -1,0 +1,89 @@
+#!/bin/sh
+# Idempotent per-boot initialization for the Debian Live host.
+set -eu
+
+test_root="${DARWINOS_TEST_ROOT:-}"
+if [ -n "$test_root" ]; then
+    root="$test_root"
+    home_dir="$root/home/darwinos"
+    apply_owner=false
+else
+    root=""
+    passwd_entry="$(getent passwd darwinos || true)"
+    if [ -z "$passwd_entry" ]; then
+        echo "DarwinOS first boot: user darwinos does not exist" >&2
+        exit 1
+    fi
+    home_dir="$(printf '%s' "$passwd_entry" | cut -d: -f6)"
+    if [ -z "$home_dir" ] || [ ! -d "$home_dir" ]; then
+        echo "DarwinOS first boot: invalid home directory for darwinos" >&2
+        exit 1
+    fi
+    apply_owner=true
+fi
+
+state_dir="$root/var/lib/darwinos"
+marker="$state_dir/first-boot-v1.complete"
+report="$home_dir/DarwinOS-firstboot-report.txt"
+
+if [ -f "$marker" ]; then
+    echo "DARWINOS_FIRSTBOOT_SETUP_ALREADY_COMPLETE"
+    exit 0
+fi
+
+install -d -m 0755 "$state_dir"
+install -d -m 0750 \
+    "$home_dir/Documents" \
+    "$home_dir/Downloads" \
+    "$home_dir/VMs" \
+    "$home_dir/Assets" \
+    "$home_dir/Logs" \
+    "$home_dir/.config/darwinos" \
+    "$home_dir/.local/share/darwinos"
+
+if [ "$apply_owner" = true ]; then
+    chown -R darwinos:darwinos \
+        "$home_dir/Documents" "$home_dir/Downloads" "$home_dir/VMs" \
+        "$home_dir/Assets" "$home_dir/Logs" "$home_dir/.config" "$home_dir/.local"
+fi
+
+tmp_report="$report.tmp"
+{
+    echo "DarwinOS first-boot setup"
+    date -u '+UTC: %Y-%m-%dT%H:%M:%SZ'
+    printf 'User: %s\n' "$(if [ -n "$test_root" ]; then echo darwinos; else id darwinos; fi)"
+    printf 'Architecture: %s\n' "$(uname -m)"
+    echo
+    echo "Prepared user directories:"
+    for directory in Documents Downloads VMs Assets Logs .config/darwinos .local/share/darwinos; do
+        printf '  %s\n' "$home_dir/$directory"
+    done
+    echo
+    echo "Host components:"
+    for tool in qemu-system-x86_64 qemu-img; do
+        if command -v "$tool" >/dev/null 2>&1; then
+            printf '%s: available (%s)\n' "$tool" "$(command -v "$tool")"
+        else
+            printf '%s: unavailable\n' "$tool"
+        fi
+    done
+    if command -v NetworkManager >/dev/null 2>&1; then
+        echo "NetworkManager: installed"
+    else
+        echo "NetworkManager: unavailable"
+    fi
+    if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+        echo "KVM device: accessible; KVM may be selected by the launcher"
+    else
+        echo "KVM device: not accessible; QEMU TCG fallback remains available"
+    fi
+    echo
+    echo "This Live session is temporary unless a persistent storage overlay is configured."
+} > "$tmp_report"
+
+if [ "$apply_owner" = true ]; then
+    chown darwinos:darwinos "$tmp_report"
+fi
+mv -f "$tmp_report" "$report"
+date -u '+%Y-%m-%dT%H:%M:%SZ' > "$marker"
+echo "DARWINOS_FIRSTBOOT_SETUP_COMPLETE"
