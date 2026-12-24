@@ -1,4 +1,5 @@
 name: Standalone UEFI Boot Test (current ISO)
+# One-time smoke test for build run 51507672747; remove after verification.
 
 on:
   push:
