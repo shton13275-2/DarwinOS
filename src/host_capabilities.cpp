@@ -73,7 +73,7 @@ WHPXFeatureState detectWHPXFeatureState()
         QStringLiteral("dism.exe"),
         {QStringLiteral("/Online"), QStringLiteral("/Get-FeatureInfo"),
          QStringLiteral("/FeatureName:HypervisorPlatform"),
-         QStringLiteral("/English"), QStringLiteral("/NoRestart")},
+         QStringLiteral("/English")},
         2000, 8000);
     return parseWHPXFeatureState(output);
 #else
@@ -159,7 +159,7 @@ HostCapabilities HostCapabilities::detect()
     constexpr DWORD virtualFirmwareEnabledFeature = 21;
     result.virtualizationAvailableToWindows =
         IsProcessorFeaturePresent(virtualFirmwareEnabledFeature) != FALSE;
-    result.whpxFeatureState = detectWHPXFeatureState();
+    // PF_HYPERVISOR_PRESENT (34) reports an active hypervisor. When Hyper-V\n    // already owns VMX, PF_VIRT_FIRMWARE_ENABLED can be false even though\n    // virtualization is active and WHPX can be available to applications.\n    constexpr DWORD hypervisorPresentFeature = 34;\n    result.windowsHypervisorPresent =\n        IsProcessorFeaturePresent(hypervisorPresentFeature) != FALSE;\n    result.whpxFeatureState = detectWHPXFeatureState();
 #endif
 
     result.qemuExecutable = findQemuExecutable();
