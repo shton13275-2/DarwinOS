@@ -223,10 +223,15 @@ QString HostCapabilities::summary() const
         } else {
             result += QStringLiteral("\nWindows-visible CPU features: unknown");
         }
+        const bool virtualizationUsableOrActive =
+            virtualizationAvailableToWindows || windowsHypervisorPresent;
         result += QStringLiteral("\nCPU virtualization available to Windows: %1")
-                      .arg(virtualizationAvailableToWindows
-                               ? QStringLiteral("yes")
+                      .arg(virtualizationUsableOrActive
+                               ? QStringLiteral("yes (firmware enabled or hypervisor active)")
                                : QStringLiteral("not detected"));
+        result += QStringLiteral("\nWindows hypervisor present: %1")
+                      .arg(windowsHypervisorPresent ? QStringLiteral("yes")
+                                                    : QStringLiteral("no"));
 
         result += QStringLiteral("\nWHPX Windows optional feature: ");
         switch (whpxFeatureState) {
