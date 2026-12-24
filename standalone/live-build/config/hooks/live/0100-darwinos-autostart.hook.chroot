@@ -41,6 +41,7 @@ wait "$app_pid"
 XINIT
 
 install -d /etc/systemd/system/multi-user.target.wants
+ln -sfn ../darwinos-firstboot.service /etc/systemd/system/multi-user.target.wants/darwinos-firstboot.service
 ln -sfn ../darwinos-desktop.service /etc/systemd/system/multi-user.target.wants/darwinos-desktop.service
 
 chown darwinos:darwinos "$home_dir/.bash_profile" "$home_dir/.xinitrc"
