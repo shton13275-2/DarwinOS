@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $setupScript = Join-Path $repoRoot "scripts/Setup-DarwinOS.ps1"
+$prepareScript = Join-Path $repoRoot "scripts/Prepare-macOS26.ps1"
 $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("DarwinOS-Setup-CI-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
@@ -21,7 +22,16 @@ try {
         $parseErrors | ForEach-Object { Write-Error $_.Message }
         throw "Setup script contains PowerShell syntax errors."
     }
-    Write-Host "PASS: PowerShell syntax"
+    $prepareTokens = $null
+    $prepareParseErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($prepareScript, [ref]$prepareTokens, [ref]$prepareParseErrors)
+    if ($prepareParseErrors.Count -gt 0) {
+        $prepareParseErrors | ForEach-Object { Write-Error $_.Message }
+        throw "macOS 26 preparation script contains PowerShell syntax errors."
+    }
+    Write-Host "PASS: PowerShell syntax for setup and macOS 26 preparation"
+
+
 
     $validRoot = Join-Path $tempRoot "valid"
     $validConfigDir = Join-Path $validRoot "EFI/OC"
