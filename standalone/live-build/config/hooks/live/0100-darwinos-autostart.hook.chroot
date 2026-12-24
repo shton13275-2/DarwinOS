@@ -6,7 +6,7 @@ if ! id darwinos >/dev/null 2>&1; then
     useradd --create-home --shell /bin/bash darwinos
 fi
 
-for group in video audio input kvm; do
+for group in video audio input kvm tty; do
     if getent group "$group" >/dev/null 2>&1; then
         usermod -aG "$group" darwinos
     fi
@@ -16,9 +16,9 @@ home_dir="$(getent passwd darwinos | cut -d: -f6)"
 install -d -o darwinos -g darwinos "$home_dir"
 
 cat > "$home_dir/.bash_profile" <<'PROFILE'
-# Start the DarwinOS graphical session automatically on the first console.
+# Start the graphical session only from the primary local virtual terminal.
 if [ "$(tty 2>/dev/null || true)" = "/dev/tty1" ] && [ -z "${DISPLAY:-}" ]; then
-    exec startx
+    exec startx -- :0 vt1
 fi
 PROFILE
 
