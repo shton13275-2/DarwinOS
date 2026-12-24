@@ -119,7 +119,6 @@ private slots:
 
         const QString summary = capabilities.summary();
         QVERIFY(summary.contains(QStringLiteral("\nCPU model:")));
-        QVERIFY(!summary.contains(QStringLiteral("\nCPU model:")));
         QVERIFY(summary.contains(QStringLiteral("Intel(R) Core(TM) i5")));
         QVERIFY(summary.contains(QStringLiteral("SSE4.2=available")));
         QVERIFY(summary.contains(QStringLiteral("AVX=available")));
