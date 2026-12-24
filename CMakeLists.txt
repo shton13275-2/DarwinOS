@@ -71,5 +71,5 @@ if(BUILD_TESTING)
     )
 
     # Let Qt Test use its default text logger; avoid custom output routing.
-    add_test(NAME VmConfigTests COMMAND VmConfigTests -o ${CMAKE_CURRENT_BINARY_DIR}/VmConfigTests.txt,txt -v2)
+    add_test(NAME VmConfigTests COMMAND VmConfigTests -v2)
 endif()

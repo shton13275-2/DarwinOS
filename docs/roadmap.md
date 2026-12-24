@@ -102,6 +102,8 @@ The long-term standalone goal does **not** mean that macOS will run natively on 
 - [ ] Add automated image-build, structural-validation, and boot-artifact tests to free CI where feasible; keep physical hardware tests separate.
 
 ### Milestone 0.11 — Standalone macOS VM runtime
+- [x] Select Linux KVM only when the QEMU build and the current user's KVM API access are verified; otherwise retain TCG fallback.
+- [x] Check host/cgroup available memory before QEMU launch and preserve a minimum host reserve.
 - [ ] Port or implement the QEMU runtime backend for the selected standalone host.
 - [ ] Reuse the VM configuration and lifecycle model without depending on Windows APIs or paths.
 - [ ] Provide VM storage, EFI/OpenCore media selection, display, USB input, and networking.

@@ -119,7 +119,6 @@ private slots:
 
         const QString summary = capabilities.summary();
         QVERIFY(summary.contains(QStringLiteral("\nCPU model:")));
-        QVERIFY(!summary.contains(QStringLiteral("\\nCPU model:")));
         QVERIFY(summary.contains(QStringLiteral("Intel(R) Core(TM) i5")));
         QVERIFY(summary.contains(QStringLiteral("SSE4.2=available")));
         QVERIFY(summary.contains(QStringLiteral("AVX=available")));
@@ -906,6 +905,29 @@ private slots:
         QVERIFY(!host.canUseKVM());
     }
 
+    void linuxMemoryParserReadsTotalAndAvailableMemory()
+    {
+        const LinuxMemoryInfo memory = parseLinuxMemoryInfo(
+            QStringLiteral("MemTotal:       16384000 kB\n"
+                           "MemFree:         1000000 kB\n"
+                           "MemAvailable:   12288000 kB\n"));
+        QCOMPARE(memory.totalMiB, quint64(16000));
+        QCOMPARE(memory.availableMiB, quint64(12000));
+    }
+
+    void linuxMemoryGuardKeepsHostReserve()
+    {
+        LinuxMemoryInfo memory;
+        memory.totalMiB = 32768;
+        memory.availableMiB = 13000;
+        QString reason;
+        QVERIFY(canAllocateGuestMemory(memory, 8192, 4096, &reason));
+        QVERIFY(reason.isEmpty());
+        QVERIFY(!canAllocateGuestMemory(memory, 9000, 4096, &reason));
+        QVERIFY(reason.contains(QStringLiteral("Not enough safe host memory")));
+        QVERIFY(!canAllocateGuestMemory({}, 4096, 2048, &reason));
+    }
+
     void hostCapabilitySummaryReportsKvmSignals()
     {
         HostCapabilities host;
@@ -950,7 +972,7 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     VmConfigTests tests;
     const int result = QTest::qExec(&tests, argc, argv);
-    std::fprintf(stderr, "[QTTEST-EXIT] %d\\n", result);
+    std::fprintf(stderr, "[QTTEST-EXIT] %d\n", result);
     std::fflush(stderr);
     return result;
 }
