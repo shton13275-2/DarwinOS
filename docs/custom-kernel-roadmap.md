@@ -9,7 +9,8 @@ The initial target is x86-64 UEFI. Limine is the boot protocol/bootloader, not t
 ### K0 — Kernel entry and boot protocol
 - [x] Separate branch.
 - [x] Freestanding x86-64 kernel entry.
-- [ ] Limine framebuffer and memory-map responses verified (request layout fix committed; awaiting UEFI retest).
+- [x] Limine memory-map response and entries verified in UEFI smoke test.
+- [ ] Limine framebuffer response layout and pixel format verified.
 - [x] COM1 diagnostics and boot-ready marker.
 - [x] ELF build and static validation in CI.
 - [x] UEFI bootable ISO with pinned Limine release.
@@ -54,6 +55,7 @@ The initial target is x86-64 UEFI. Limine is the boot protocol/bootloader, not t
 - Prefer small subsystems with deterministic tests; avoid unrelated API additions.
 ## Current verification note (2026-12-24)
 - GitHub Actions run [#6](https://github.com/shton13275-2/DarwinOS/actions/runs/51505977278) successfully built the ISO and booted it with QEMU/OVMF. The serial log contained `DARWINOS_KERNEL_ENTRY`, `Limine protocol: ready`, and `DARWINOS_KERNEL_READY`.
-- The same log reported `Framebuffer unavailable` and `Memory map unavailable`. The cause was an incorrect request layout: Framebuffer and Memory Map request IDs omitted the two common-magic words and used `id[2]` instead of `id[4]`.
-- Commit `258c70fa21e2e465b9613e58c35968884172aa5b` corrects both request layouts and IDs to match the current Limine protocol header. A fresh UEFI run must verify non-null responses before K0 is complete.
-- K1 memory-management work remains blocked until the memory-map response is verified and safely parsed.
+- The corrected request IDs in commit `258c70fa21e2e465b9613e58c35968884172aa5b` produced a valid memory-map response: the log printed `0x22` (34) entries.
+- That run's framebuffer values were invalid (`width=0x320`, `height=0x1400`, `bpp=0`). The framebuffer structure had an extra `revision` field; the Limine framebuffer object begins with `address` and has no per-framebuffer revision.
+- Commit `6f652dc4493b682767f04534cbb0e39a54588b92` fixes the framebuffer layout, includes the remaining ABI fields, and adds compile-time offset/size assertions. The follow-up Custom Kernel CI and UEFI run #8 are currently in progress; K0 remains open until valid framebuffer dimensions, pitch, bpp and RGB model are confirmed.
+- K1 memory-management work remains blocked until the framebuffer ABI is verified and the memory-map parsing has dedicated validation tests.
