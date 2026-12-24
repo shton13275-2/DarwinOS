@@ -39,8 +39,8 @@ install -d -m 0750 \
     "$home_dir/VMs" \
     "$home_dir/Assets" \
     "$home_dir/Logs" \
-    "$home_dir/.config/darwinos" \
-    "$home_dir/.local/share/darwinos"
+    "$home_dir/.config/DarwinOS/DarwinOS Lite" \
+    "$home_dir/.local/share/DarwinOS/DarwinOS Lite"
 
 if [ "$apply_owner" = true ]; then
     chown -R darwinos:darwinos \
@@ -56,7 +56,7 @@ tmp_report="$report.tmp"
     printf 'Architecture: %s\n' "$(uname -m)"
     echo
     echo "Prepared user directories:"
-    for directory in Documents Downloads VMs Assets Logs .config/darwinos .local/share/darwinos; do
+    for directory in Documents Downloads VMs Assets Logs .config/DarwinOS/DarwinOS Lite .local/share/DarwinOS/DarwinOS Lite; do
         printf '  %s\n' "$home_dir/$directory"
     done
     echo
