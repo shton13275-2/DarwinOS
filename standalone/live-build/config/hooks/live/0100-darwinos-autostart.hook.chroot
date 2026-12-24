@@ -25,6 +25,7 @@ cat > "$home_dir/.xinitrc" <<'XINIT'
 #!/bin/sh
 touch "$HOME/.darwinos-xinit-started"
 (printf '%s\n' 'DARWINOS_XINIT_STARTED' > /dev/ttyS0) 2>/dev/null || true
+/usr/local/bin/darwinos-host-diagnostics
 openbox-session &
 /usr/local/bin/DarwinOSLite &
 app_pid=$!
