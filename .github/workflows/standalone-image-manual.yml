@@ -102,7 +102,7 @@ jobs:
                 --apt-recommends false \
                 --iso-application "DarwinOS Host Prototype" \
                 --iso-volume "DARWINOS_HOST" \
-                --bootappend-live "boot=live components console=tty0 console=ttyS0,115200n8"
+                --bootappend-live "boot=live components username=darwinos console=tty0 console=ttyS0,115200n8"
 
               lb build
               mkdir -p /work/dist
