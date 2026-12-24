@@ -27,7 +27,7 @@ if [ "$(tty 2>/dev/null || true)" = "/dev/tty1" ] && [ -z "${DISPLAY:-}" ]; then
     # on the serial console for collection by the UEFI smoke test.
     (
         sleep 90
-        if ! grep -q 'DARWINOS_XINIT_STARTED' /dev/ttyS0 2>/dev/null; then
+        if [ ! -e "$home_dir/.darwinos-xinit-started" ]; then
             serial_mark DARWINOS_STARTX_DIAGNOSTICS_BEGIN
             for log in "$home_dir/.darwinos-startx.log" /var/log/Xorg.0.log "$home_dir/.local/share/xorg/Xorg.0.log"; do
                 if [ -s "$log" ]; then
@@ -49,6 +49,7 @@ fi
 PROFILE
 cat > "$home_dir/.xinitrc" <<'XINIT'
 #!/bin/sh
+touch "$HOME/.darwinos-xinit-started"
 (printf '%s\n' 'DARWINOS_XINIT_STARTED' > /dev/ttyS0) 2>/dev/null || true
 openbox-session &
 /usr/local/bin/DarwinOSLite &
