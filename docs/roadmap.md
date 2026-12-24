@@ -2,7 +2,7 @@
 
 DarwinOS has two deliberate stages: first build and validate the macOS VM runtime from a Windows development host; then make DarwinOS independently bootable so Windows is no longer required on the target PC.
 
-The long-term standalone goal does **not** mean that macOS will run natively on bare metal. The intended design is that the PC boots DarwinOS directly, and DarwinOS provides the host environment and virtualization layer used to launch the macOS guest. The exact standalone host OS/base and boot architecture are not selected yet; that is an explicit design milestone, not an assumption.
+The long-term standalone goal does **not** mean that macOS will run natively on bare metal. The intended design is that the PC boots DarwinOS directly, and DarwinOS provides the host environment and virtualization layer used to launch the macOS guest. Debian 13 minimal amd64 is the provisional host base, with QEMU/KVM as the intended accelerator; the boot chain, partition layout, update/recovery strategy, and physical-hardware compatibility remain open acceptance items.
 
 ## Stage A — Windows-hosted development and first macOS boot
 
