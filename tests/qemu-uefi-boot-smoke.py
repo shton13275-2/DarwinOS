@@ -149,7 +149,8 @@ def main() -> int:
         "boot_key_responses": [],
         "kernel_started": False,
         "desktop_session_started": False,
-        "darwinos_launcher_alive": False,\n        "first_boot_setup_complete": False,
+        "darwinos_launcher_alive": False,
+        "first_boot_setup_complete": False,
     }
 
     with tempfile.TemporaryDirectory(prefix="darwinos-ovmf-") as temp_dir:
