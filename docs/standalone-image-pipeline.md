@@ -6,7 +6,7 @@ The `Standalone Linux Image` workflow builds a Debian 13 (trixie) amd64 live ISO
 
 - Builds a hybrid ISO intended to support UEFI boot.
 - Builds the DarwinOS Qt launcher from the selected source branch and stages it into the live image.
-- Includes Debian 13, systemd, NetworkManager, QEMU/KVM, OVMF, Qt 6, Xorg, Openbox, and the required desktop runtime packages.
+- Includes Debian 13, systemd, NetworkManager, QEMU/KVM, the separate `qemu-system-gui` GTK/SDL display modules, OVMF, Qt 6, Xorg, Openbox, and the required desktop runtime packages.
 - Creates the unprivileged `darwinos` account, grants access to available device groups (including `kvm` when present), and enables a systemd graphical-session service that starts Openbox and DarwinOSLite automatically.
 - Runs `scripts/validate-standalone-iso.sh` to check the EFI El Torito entry, x86-64 EFI fallback loader, and SHA-256 checksum.
 - Publishes the ISO, boot catalog report, ISO file listing, and SHA-256 checksum as a short-lived Actions artifact.
