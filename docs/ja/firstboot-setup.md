@@ -9,7 +9,7 @@ DarwinOS Debian 13 Liveホストは、起動時にsystemdから初回セット�
 - 専用ユーザー `darwinos` のホーム配下に作業用ディレクトリを準備する。
   - `Documents` / `Downloads`
   - `VMs` / `Assets` / `Logs`
-  - `~/.config/darwinos` / `~/.local/share/darwinos`
+  - `~/.config/DarwinOS/DarwinOS Lite` / `~/.local/share/DarwinOS/DarwinOS Lite`
 - QEMU実行ファイル、NetworkManager、`/dev/kvm` のアクセス可否を確認する。
 - `~/DarwinOS-firstboot-report.txt` に初回セットアップ結果を記録する。
 - `/var/lib/darwinos/first-boot-v1.complete` を作成し、同じLiveセッション内での再実行を安全にスキップする。
