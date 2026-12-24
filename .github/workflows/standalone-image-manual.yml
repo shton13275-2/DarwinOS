@@ -1,0 +1,135 @@
+name: Standalone Linux Image (Manual)
+# ISO creation and structural validation only. UEFI boot is handled by
+# standalone-uefi-boot.yml so boot retries never rebuild the ISO.
+
+on:
+  push:
+    branches: [feat/standalone-kvm-memory-guard]
+    paths:
+      - ".github/workflows/standalone-image-manual.yml"
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Branch containing the standalone image pipeline"
+        required: true
+        default: "feat/standalone-image-pipeline"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-standalone-image-manual
+  cancel-in-progress: true
+
+jobs:
+  build-debian-live-image:
+    name: Build Debian 13 UEFI live image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pipeline source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch || github.ref_name }}
+
+      - name: Verify pipeline files
+        run: |
+          set -euo pipefail
+          test -f scripts/validate-standalone-iso.sh
+          test -f standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
+          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
+          grep -q 'dialout' standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
+          sh -n standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
+          grep -q 'ExecStart=/usr/bin/startx -- :0 vt1' standalone/live-build/config/includes.chroot/etc/systemd/system/darwinos-desktop.service
+
+      - name: Install ISO validation tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xorriso mtools
+
+      - name: Build Debian 13 live image in native Debian environment
+        run: |
+          set -euo pipefail
+          docker run --rm --privileged \
+            --volume "$GITHUB_WORKSPACE:/work" \
+            --workdir /work \
+            debian:trixie \
+            bash -euxo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install --yes --no-install-recommends \
+                live-build debootstrap squashfs-tools xorriso \
+                grub-pc-bin grub-efi-amd64-bin mtools dosfstools \
+                cmake make g++ qt6-base-dev
+
+              # Build the same Qt launcher for the Debian host, then stage it
+              # into the live filesystem so the image is self-contained.
+              cmake -S /work -B /tmp/darwinos-build \
+                -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+              cmake --build /tmp/darwinos-build --parallel
+              install -D -m 0755 /tmp/darwinos-build/DarwinOSLite \
+                /work/standalone/live-build/config/includes.chroot/usr/local/bin/DarwinOSLite
+
+              mkdir -p standalone/live-build/config/package-lists
+              cat > standalone/live-build/config/package-lists/darwinos-host.list.chroot <<EOF
+          systemd-sysv
+          linux-image-amd64
+          firmware-linux
+          firmware-misc-nonfree
+          sudo
+          network-manager
+          openssh-client
+          qemu-system-x86
+          qemu-utils
+          ovmf
+          qt6-base-dev
+          xserver-xorg
+          xinit
+          openbox
+          python3-xdg
+          dbus-x11
+          pciutils
+          usbutils
+          EOF
+
+              # Live-build executes this hook inside the target rootfs.
+              chmod 0755 standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
+
+              cd standalone/live-build
+              lb config \
+                --distribution trixie \
+                --architectures amd64 \
+                --binary-images iso-hybrid \
+                --bootloaders grub-efi \
+                --debian-installer false \
+                --archive-areas "main contrib non-free non-free-firmware" \
+                --apt-recommends false \
+                --iso-application "DarwinOS Host Prototype" \
+                --iso-volume "DARWINOS_HOST" \
+                --bootappend-live "boot=live components username=darwinos console=tty0 console=ttyS0,115200n8"
+
+              lb build
+              mkdir -p /work/dist
+              image="$(find . -maxdepth 1 -type f -name "*.iso" -print -quit)"
+              test -n "$image"
+              cp "$image" /work/dist/DarwinOS-Debian13-host-prototype-amd64.iso
+            '
+          sudo chown -R "$USER":"$USER" dist
+
+      - name: Validate ISO structure and checksum
+        run: |
+          set -euo pipefail
+          iso="dist/DarwinOS-Debian13-host-prototype-amd64.iso"
+          bash scripts/validate-standalone-iso.sh "$iso" dist/boot-catalog.txt dist/iso-file-list.txt
+
+      - name: Upload ISO artifact for independent boot testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-Debian13-host-iso
+          path: |
+            dist/DarwinOS-Debian13-host-prototype-amd64.iso
+            dist/boot-catalog.txt
+            dist/iso-file-list.txt
+          if-no-files-found: error
+          retention-days: 14
