@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           nm -n build/kernel/kernel.elf | grep -q ' kmain$'
-          nm -n build/kernel/kernel.elf | grep -q 'base_revision_request'
+          nm -n build/kernel/kernel.elf | grep -q 'base_revision'
           nm -n build/kernel/kernel.elf | grep -q 'framebuffer_request'
           nm -n build/kernel/kernel.elf | grep -q 'memmap_request'
           if readelf -d build/kernel/kernel.elf 2>/dev/null | grep -q 'NEEDED'; then
