@@ -1,0 +1,78 @@
+name: Custom Kernel UEFI Boot Test
+
+on:
+  push:
+    branches: [feat/custom-kernel-prototype]
+    paths:
+      - "kernel/**"
+      - "scripts/build-kernel.sh"
+      - "scripts/build-kernel-iso.sh"
+      - ".github/workflows/custom-kernel-boot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-custom-kernel-boot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  uefi-boot:
+    name: Build ISO and boot kernel with OVMF
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build and boot tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang lld binutils xorriso qemu-system-x86 ovmf
+
+      - name: Build bootable ISO
+        run: bash scripts/build-kernel-iso.sh
+
+      - name: Boot ISO with UEFI and verify kernel serial marker
+        run: |
+          set -euo pipefail
+          mkdir -p build/kernel/uefi-test
+          code="$(find /usr/share/OVMF -type f -name 'OVMF_CODE*.fd' | head -n 1)"
+          vars="$(find /usr/share/OVMF -type f -name 'OVMF_VARS*.fd' | head -n 1)"
+          test -n "$code"
+          test -n "$vars"
+          cp "$vars" build/kernel/uefi-test/OVMF_VARS.fd
+
+          set +e
+          timeout 35s qemu-system-x86_64 \
+            -machine q35 -m 2G -cpu max \
+            -drive if=pflash,format=raw,readonly=on,file="$code" \
+            -drive if=pflash,format=raw,file=build/kernel/uefi-test/OVMF_VARS.fd \
+            -drive file=build/kernel/DarwinOS-custom-kernel-amd64.iso,media=cdrom,if=none,id=cdrom \
+            -device ide-cd,drive=cdrom -boot order=d \
+            -display none -monitor none \
+            -serial file:build/kernel/uefi-test/serial.log \
+            -no-reboot -no-shutdown
+          qemu_status=$?
+          set -e
+          if [[ "$qemu_status" -ne 0 && "$qemu_status" -ne 124 ]]; then
+            echo "QEMU exited unexpectedly: $qemu_status"
+            exit "$qemu_status"
+          fi
+
+          cat build/kernel/uefi-test/serial.log
+          grep -Fq 'DARWINOS_KERNEL_ENTRY' build/kernel/uefi-test/serial.log
+          grep -Fq 'Limine protocol: ready' build/kernel/uefi-test/serial.log
+          grep -Fq 'DARWINOS_KERNEL_READY' build/kernel/uefi-test/serial.log
+
+      - name: Upload ISO and boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-custom-kernel-uefi-smoke
+          path: |
+            build/kernel/DarwinOS-custom-kernel-amd64.iso
+            build/kernel/DarwinOS-custom-kernel-amd64.iso.sha256
+            build/kernel/uefi-test/serial.log
+          if-no-files-found: warn
+          retention-days: 14
