@@ -75,13 +75,26 @@ def send_boot_enter(qmp_socket: Path) -> str:
     """Press Enter at the Debian live boot menu so the guest actually boots."""
     connection, buffer, greeting = qmp_connect(qmp_socket)
     try:
-        response = qmp_command(
+        # Send through both QEMU's HMP keyboard path and QMP input API.
+        # Some headless OVMF/GRUB combinations acknowledge QMP input while
+        # the boot menu does not consume the event on the first attempt.
+        hmp_response = qmp_command(
+            connection,
+            buffer,
+            "human-monitor-command",
+            {"command-line": "sendkey ret 500"},
+        )
+        qmp_response = qmp_command(
             connection,
             buffer,
             "send-key",
-            {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 150},
+            {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 500},
         )
-        return json.dumps({"greeting": greeting, "send_key": response})
+        return json.dumps({
+            "greeting": greeting,
+            "hmp_sendkey": hmp_response,
+            "qmp_send_key": qmp_response,
+        })
     finally:
         connection.close()
 
@@ -132,6 +145,8 @@ def main() -> int:
         "boot_key": "ret",
         "boot_key_delay_seconds": args.boot_key_delay,
         "boot_key_sent": False,
+        "boot_key_attempts": 0,
+        "boot_key_responses": [],
         "kernel_started": False,
     }
 
@@ -159,15 +174,31 @@ def main() -> int:
         started = time.monotonic()
         process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
+            last_boot_key_at = float("-inf")
             while time.monotonic() - started < args.timeout:
                 elapsed = time.monotonic() - started
-                if not result["boot_key_sent"] and elapsed >= args.boot_key_delay:
+                # Retry Enter while waiting for the live boot menu to hand off
+                # to the kernel. Keep attempts bounded and record each result.
+                if (
+                    elapsed >= args.boot_key_delay
+                    and result["boot_key_attempts"] < 8
+                    and elapsed - last_boot_key_at >= 5
+                ):
                     try:
-                        result["boot_key_response"] = send_boot_enter(qmp_socket)
+                        response = send_boot_enter(qmp_socket)
                         result["boot_key_sent"] = True
-                        result["boot_key_sent_at_seconds"] = round(time.monotonic() - started, 2)
+                        result["boot_key_responses"].append({
+                            "at_seconds": round(elapsed, 2),
+                            "response": response,
+                        })
+                        result["boot_key_sent_at_seconds"] = round(elapsed, 2)
                     except (OSError, socket.timeout, ValueError, RuntimeError, ConnectionError, TimeoutError) as error:
-                        result["boot_key_error"] = str(error)
+                        result["boot_key_responses"].append({
+                            "at_seconds": round(elapsed, 2),
+                            "error": str(error),
+                        })
+                    result["boot_key_attempts"] += 1
+                    last_boot_key_at = elapsed
                 if args.serial_log.exists():
                     try:
                         serial_text = args.serial_log.read_text(errors="replace")
