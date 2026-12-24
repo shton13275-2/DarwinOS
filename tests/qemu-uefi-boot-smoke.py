@@ -14,12 +14,12 @@ from pathlib import Path
 
 def qmp_read_message(sock: socket.socket, buffer: bytearray) -> dict:
     """Read one newline-delimited QMP JSON message."""
-    while b"\n" not in buffer:
+    while b"\\n" not in buffer:
         chunk = sock.recv(65536)
         if not chunk:
             raise ConnectionError("QMP socket closed before a complete response")
         buffer.extend(chunk)
-    line, _, remainder = buffer.partition(b"\n")
+    line, _, remainder = buffer.partition(b"\\n")
     buffer[:] = remainder
     return json.loads(line)
 
@@ -28,7 +28,7 @@ def qmp_command(sock: socket.socket, buffer: bytearray, execute: str, arguments:
     request = {"execute": execute}
     if arguments is not None:
         request["arguments"] = arguments
-    sock.sendall((json.dumps(request) + "\r\n").encode())
+    sock.sendall((json.dumps(request) + "\\r\\n").encode())
     while True:
         response = qmp_read_message(sock, buffer)
         if "return" in response:
@@ -37,19 +37,47 @@ def qmp_command(sock: socket.socket, buffer: bytearray, execute: str, arguments:
             raise RuntimeError(f"QMP {execute} failed: {response['error']}")
 
 
+def qmp_connect(qmp_socket: Path, timeout: float = 10) -> tuple[socket.socket, bytearray, dict]:
+    """Connect to QMP and negotiate capabilities, retrying while QEMU starts."""
+    deadline = time.monotonic() + timeout
+    last_error: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            connection.settimeout(5)
+            connection.connect(str(qmp_socket))
+            buffer = bytearray()
+            greeting = qmp_read_message(connection, buffer)
+            if "QMP" not in greeting:
+                connection.close()
+                raise RuntimeError(f"Unexpected QMP greeting: {greeting}")
+            qmp_command(connection, buffer, "qmp_capabilities")
+            return connection, buffer, greeting
+        except (OSError, socket.timeout, ValueError, ConnectionError) as error:
+            last_error = error
+            time.sleep(0.25)
+    raise TimeoutError(f"Could not connect to QMP: {last_error}")
+
+
+def send_boot_enter(qmp_socket: Path) -> str:
+    """Press Enter at the Debian live boot menu so the guest actually boots."""
+    connection, buffer, greeting = qmp_connect(qmp_socket)
+    try:
+        response = qmp_command(
+            connection,
+            buffer,
+            "send-key",
+            {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 150},
+        )
+        return json.dumps({"greeting": greeting, "send_key": response})
+    finally:
+        connection.close()
+
+
 def capture_screenshot(qmp_socket: Path, screenshot: Path) -> str:
-    """Capture the VGA framebuffer through QMP, avoiding HMP terminal editing."""
-    deadline = time.monotonic() + 5
-    while not qmp_socket.exists() and time.monotonic() < deadline:
-        time.sleep(0.1)
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-        connection.settimeout(5)
-        connection.connect(str(qmp_socket))
-        buffer = bytearray()
-        greeting = qmp_read_message(connection, buffer)
-        if "QMP" not in greeting:
-            raise RuntimeError(f"Unexpected QMP greeting: {greeting}")
-        qmp_command(connection, buffer, "qmp_capabilities")
+    """Capture the VGA framebuffer through QMP."""
+    connection, buffer, greeting = qmp_connect(qmp_socket)
+    try:
         response = qmp_command(
             connection,
             buffer,
@@ -57,6 +85,8 @@ def capture_screenshot(qmp_socket: Path, screenshot: Path) -> str:
             {"command-line": f"screendump {screenshot}"},
         )
         return json.dumps({"greeting": greeting, "screendump": response})
+    finally:
+        connection.close()
 
 
 def main() -> int:
@@ -68,6 +98,7 @@ def main() -> int:
     parser.add_argument("--serial-log", type=Path, default=Path("dist/qemu-uefi-serial.log"))
     parser.add_argument("--screenshot", type=Path, default=Path("dist/qemu-uefi-screen.ppm"))
     parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--boot-key-delay", type=float, default=8)
     args = parser.parse_args()
 
     for label, path in (("ISO", args.iso), ("OVMF code", args.ovmf_code), ("OVMF vars", args.ovmf_vars)):
@@ -86,6 +117,9 @@ def main() -> int:
         "acceleration": "tcg",
         "firmware": str(args.ovmf_code),
         "timeout_seconds": args.timeout,
+        "boot_key": "ret",
+        "boot_key_delay_seconds": args.boot_key_delay,
+        "boot_key_sent": False,
         "kernel_started": False,
     }
 
@@ -113,7 +147,15 @@ def main() -> int:
         started = time.monotonic()
         process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
+            boot_key_deadline = started + args.boot_key_delay
             while time.monotonic() - started < args.timeout:
+                elapsed = time.monotonic() - started
+                if not result["boot_key_sent"] and elapsed >= args.boot_key_delay:
+                    try:
+                        result["boot_key_response"] = send_boot_enter(qmp_socket)
+                        result["boot_key_sent"] = True
+                    except (OSError, socket.timeout, ValueError, RuntimeError, ConnectionError, TimeoutError) as error:
+                        result["boot_key_error"] = str(error)
                 if args.serial_log.exists():
                     try:
                         serial_text = args.serial_log.read_text(errors="replace")
@@ -130,7 +172,7 @@ def main() -> int:
         finally:
             try:
                 result["qmp_screenshot_response"] = capture_screenshot(qmp_socket, args.screenshot)
-            except (OSError, socket.timeout, ValueError, RuntimeError, ConnectionError) as error:
+            except (OSError, socket.timeout, ValueError, RuntimeError, ConnectionError, TimeoutError) as error:
                 result["screenshot_error"] = str(error)
             result["screenshot_created"] = args.screenshot.is_file() and args.screenshot.stat().st_size > 0
             if process.poll() is None:
@@ -151,7 +193,7 @@ def main() -> int:
         result["serial_log_bytes"] = 0
 
     result["screenshot"] = str(args.screenshot)
-    args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    args.report.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
     if not result["kernel_started"]:
         print(json.dumps(result, indent=2))
         return 1
