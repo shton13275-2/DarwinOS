@@ -56,7 +56,7 @@ tmp_report="$report.tmp"
     printf 'Architecture: %s\n' "$(uname -m)"
     echo
     echo "Prepared user directories:"
-    for directory in Documents Downloads VMs Assets Logs .config/DarwinOS/DarwinOS Lite .local/share/DarwinOS/DarwinOS Lite; do
+    for directory in Documents Downloads VMs Assets Logs ".config/DarwinOS/DarwinOS Lite" ".local/share/DarwinOS/DarwinOS Lite"; do
         printf '  %s\n' "$home_dir/$directory"
     done
     echo
