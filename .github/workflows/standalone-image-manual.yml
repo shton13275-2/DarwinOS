@@ -1,5 +1,6 @@
 name: Standalone Linux Image (Manual)
 # The source branch includes Linux KVM probing and host-memory safeguards.
+# Rebuilds are also triggered by a workflow-file update on main.
 # ISO creation and structural validation only. UEFI boot is handled by
 # standalone-uefi-boot.yml so boot retries never rebuild the ISO.
 
