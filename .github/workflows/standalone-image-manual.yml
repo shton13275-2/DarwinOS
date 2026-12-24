@@ -88,7 +88,7 @@ jobs:
           EOF
 
               # Live-build executes this hook inside the target rootfs.
-              chmod 0755 config/hooks/live/0100-darwinos-autostart.hook.chroot
+              chmod 0755 standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
 
               cd standalone/live-build
               lb config \
