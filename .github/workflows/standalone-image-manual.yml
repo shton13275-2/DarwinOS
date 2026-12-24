@@ -1,5 +1,6 @@
 name: Standalone Linux Image (Manual)
 # Desktop startup and launcher-liveness markers are validated by the downstream UEFI smoke test.
+# Keep the autologin drop-in uniquely ordered after live-config generated overrides.
 # ISO creation and structural validation only. UEFI boot is handled by
 # standalone-uefi-boot.yml so boot retries never rebuild the ISO.
 
@@ -38,6 +39,9 @@ jobs:
         run: |
           set -euo pipefail
           test -f scripts/validate-standalone-iso.sh
+          test -f standalone/live-build/config/hooks/live/0100-darwinos-autostart.hook.chroot
+          test -f standalone/live-build/config/includes.chroot/etc/systemd/system/getty@tty1.service.d/99-darwinos-autologin.conf
+          test ! -e standalone/live-build/config/includes.chroot/etc/systemd/system/getty@tty1.service.d/autologin.conf
 
       - name: Install ISO validation tooling
         run: |
