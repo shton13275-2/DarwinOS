@@ -13,6 +13,17 @@ enum class WHPXFeatureState
 // Parses the English DISM /Get-FeatureInfo output. Kept pure for unit tests.
 WHPXFeatureState parseWHPXFeatureState(const QString &output);
 
+struct LinuxMemoryInfo
+{
+    quint64 totalMiB = 0;
+    quint64 availableMiB = 0;
+};
+
+LinuxMemoryInfo parseLinuxMemoryInfo(const QString &contents);
+LinuxMemoryInfo readLinuxMemoryInfo();
+bool canAllocateGuestMemory(const LinuxMemoryInfo &memory, quint64 guestMiB,
+                            quint64 hostReserveMiB, QString *reason = nullptr);
+
 struct HostCapabilities
 {
     QString operatingSystem;
@@ -26,6 +37,8 @@ struct HostCapabilities
     bool isLinux = false;
     bool virtualizationAvailableToWindows = false;
     bool kvmDeviceAvailable = false;
+    quint64 memoryTotalMiB = 0;
+    quint64 memoryAvailableMiB = 0;
     WHPXFeatureState whpxFeatureState = WHPXFeatureState::Unknown;
     QString qemuExecutable;
     QString qemuVersion;
