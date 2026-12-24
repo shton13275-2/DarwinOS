@@ -1,8 +1,8 @@
 #include "host_capabilities.h"
+#include "qemu_executable_finder.h"
 
 #include <QFile>
 #include <QProcess>
-#include <QStandardPaths>
 #include <QStringList>
 #include <QSysInfo>
 #include <cstring>
@@ -162,11 +162,7 @@ HostCapabilities HostCapabilities::detect()
     result.whpxFeatureState = detectWHPXFeatureState();
 #endif
 
-    QString executableName = QStringLiteral("qemu-system-x86_64");
-#ifdef Q_OS_WIN
-    executableName += QStringLiteral(".exe");
-#endif
-    result.qemuExecutable = QStandardPaths::findExecutable(executableName);
+    result.qemuExecutable = findQemuExecutable();
     if (!result.qemuExecutable.isEmpty()) {
         const QString version = runProcessProbe(
             result.qemuExecutable, {QStringLiteral("--version")}, 1500, 2000);
