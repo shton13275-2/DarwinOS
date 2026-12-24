@@ -5,7 +5,7 @@ set -u
 report="${HOME:-/home/darwinos}/DarwinOS-host-diagnostics.txt"
 mkdir -p "$(dirname "$report")"
 : > "$report"
-exec > >(tee -a "$report") 2>&1
+exec > "$report" 2>&1
 
 section() {
     printf '\n===== %s =====\n' "$1"
@@ -69,3 +69,4 @@ printf 'DISPLAY=%s\n' "${DISPLAY:-unset}"
 printf 'XDG_SESSION_TYPE=%s\n' "${XDG_SESSION_TYPE:-unset}"
 echo "DarwinOS host diagnostic collection complete."
 echo "Report: $report"
+cat "$report" > /dev/ttyS0 2>/dev/null || true
