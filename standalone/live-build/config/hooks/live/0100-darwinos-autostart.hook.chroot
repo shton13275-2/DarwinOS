@@ -16,12 +16,37 @@ home_dir="$(getent passwd darwinos | cut -d: -f6)"
 install -d -o darwinos -g darwinos "$home_dir"
 
 cat > "$home_dir/.bash_profile" <<'PROFILE'
-# Start the graphical session only from the primary local virtual terminal.
+# Record the login-to-X transition so headless UEFI tests can locate failures.
+serial_mark() {
+    printf '%s\\n' "$1" > /dev/ttyS0 2>/dev/null || true
+}
+serial_mark DARWINOS_LOGIN_SHELL_STARTED
 if [ "$(tty 2>/dev/null || true)" = "/dev/tty1" ] && [ -z "${DISPLAY:-}" ]; then
-    exec startx -- :0 vt1
+    serial_mark DARWINOS_STARTX_STARTED
+    # If Xorg/startx stalls or exits, preserve its output and the Xorg log
+    # on the serial console for collection by the UEFI smoke test.
+    (
+        sleep 90
+        if ! grep -q 'DARWINOS_XINIT_STARTED' /dev/ttyS0 2>/dev/null; then
+            serial_mark DARWINOS_STARTX_DIAGNOSTICS_BEGIN
+            for log in "$home_dir/.darwinos-startx.log" /var/log/Xorg.0.log "$home_dir/.local/share/xorg/Xorg.0.log"; do
+                if [ -s "$log" ]; then
+                    serial_mark "DARWINOS_LOG_BEGIN $log"
+                    tail -n 100 "$log" > /dev/ttyS0 2>/dev/null || true
+                    serial_mark "DARWINOS_LOG_END $log"
+                fi
+            done
+            serial_mark DARWINOS_STARTX_DIAGNOSTICS_END
+        fi
+    ) &
+    startx -- :0 vt1 >"$home_dir/.darwinos-startx.log" 2>&1
+    startx_status=$?
+    serial_mark "DARWINOS_STARTX_EXITED $startx_status"
+    if [ -s "$home_dir/.darwinos-startx.log" ]; then
+        tail -n 100 "$home_dir/.darwinos-startx.log" > /dev/ttyS0 2>/dev/null || true
+    fi
 fi
 PROFILE
-
 cat > "$home_dir/.xinitrc" <<'XINIT'
 #!/bin/sh
 (printf '%s\n' 'DARWINOS_XINIT_STARTED' > /dev/ttyS0) 2>/dev/null || true
