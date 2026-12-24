@@ -101,7 +101,7 @@ Warnings do not fail the validation command; malformed plist data and failed sch
 
 ## Download macOS 26 Recovery assets and OpenCore tools
 
-The first acquisition step is automated by `scripts/Prepare-macOS26.ps1`. It downloads the pinned official OpenCorePkg release (1.0.8) when it is not already present, then runs the bundled `Utilities/mac­recovery` tool to request the Tahoe latest Recovery catalog from Apple.
+The first acquisition step is automated by `scripts/Prepare-macOS26.ps1`. It downloads the pinned official OpenCorePkg release (1.0.8) when it is not already present, then runs the bundled `Utilities/macrecovery` tool to request the Tahoe latest Recovery catalog from Apple.
 
 Preview the operations first:
 
@@ -121,7 +121,7 @@ If OpenCorePkg is already extracted, reuse it without downloading:
 .\scripts\Prepare-macOS26.ps1 -OpenCoreRoot "C:\OpenCore-1.0.8-RELEASE"
 ```
 
-The default Tahoe Recovery board identifier follows the current OpenCore install guide. You can override it with `-BoardId` and `-MachineId` when using a different Recovery catalog. Python 3 is required; use `-PythonPath` to select a specific interpreter.
+The default Tahoe Recovery board identifier follows the current OpenCore install guide. You can override it with `-BoardId` and `-Mlb` when using a different Recovery catalog. Python 3 is required; use `-PythonPath` to select a specific interpreter.
 
 The script reuses a complete non-empty Recovery pair and refuses to overwrite an incomplete pair or an existing OpenCore destination. It does not format or mount disks, copy EFI files, edit `config.plist`, create VM disks, or start QEMU. It downloads online Recovery media, not a complete offline installer; the Recovery guest still needs network connectivity to retrieve the remaining installer components.
 
