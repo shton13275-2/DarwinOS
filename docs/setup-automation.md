@@ -97,3 +97,32 @@ When a config.plist is parsed, the validator also reports structural diagnostics
 For the macOS 26 Recovery path, it also reports whether OpenRuntime.efi and an HFS+ driver (HfsPlus.efi or OpenHfsPlus.efi) are enabled, whether VirtualSMC.kext and its Lilu dependency are enabled, and whether a SystemProductName is configured. These are readiness hints only: the validator cannot establish that the actual binaries match the OpenCore release, that the SMBIOS choice matches the selected QEMU CPU, or that the guest will boot. The report only states whether SystemProductName is present and never emits its value or any PlatformInfo identifiers.
 
 Warnings do not fail the validation command; malformed plist data and failed schema validation still do. The JSON summary includes counts and an explicit `platformInfoIdentifiersRedacted` flag. It never copies PlatformInfo serial numbers, MLB, ROM, or UUID values into the report. The validator is diagnostic only and does not modify config.plist.
+
+
+## Download macOS 26 Recovery assets and OpenCore tools
+
+The first acquisition step is automated by `scripts/Prepare-macOS26.ps1`. It downloads the pinned official OpenCorePkg release (1.0.8) when it is not already present, then runs the bundled `Utilities/mac­recovery` tool to request the Tahoe latest Recovery catalog from Apple.
+
+Preview the operations first:
+
+```powershell
+.\scripts\Prepare-macOS26.ps1 -WhatIf
+```
+
+Run the preparation:
+
+```powershell
+.\scripts\Prepare-macOS26.ps1
+```
+
+If OpenCorePkg is already extracted, reuse it without downloading:
+
+```powershell
+.\scripts\Prepare-macOS26.ps1 -OpenCoreRoot "C:\OpenCore-1.0.8-RELEASE"
+```
+
+The default Tahoe Recovery board identifier follows the current OpenCore install guide. You can override it with `-BoardId` and `-MachineId` when using a different Recovery catalog. Python 3 is required; use `-PythonPath` to select a specific interpreter.
+
+The script reuses a complete non-empty Recovery pair and refuses to overwrite an incomplete pair or an existing OpenCore destination. It does not format or mount disks, copy EFI files, edit `config.plist`, create VM disks, or start QEMU. It downloads online Recovery media, not a complete offline installer; the Recovery guest still needs network connectivity to retrieve the remaining installer components.
+
+After acquisition, validate the supplied EFI and Recovery directories with `scripts/validate-darwinos-assets.py`, and use `ocvalidate` from the exact same OpenCore release as the EFI files. The download's existence and size checks are not cryptographic verification and do not prove bootability.
