@@ -16,7 +16,7 @@ Windows版は開発・比較用として維持しつつ、現在はWindowsなし
 
 - Debian 13 (trixie) amd64のUEFI live ISOをGitHub Actionsで生成。
 - DarwinOSLiteをLinux向けにビルドしてイメージへ格納し、起動時にグラフィカルセッションから自動起動。
-- QEMU、QEMU utilities、OVMF、Qt 6、Xorg、Openbox、NetworkManagerを同梱。
+- QEMU、QEMU utilities、OVMF、Qt 6、Xorg、Openbox、NetworkManagerを同梱。\n- 初回起動時にsystemd oneshotでユーザーディレクトリとセットアップレポートを準備し、完了後にランチャーを起動。
 - LinuxではQEMUがKVM対応で、実行ユーザーが`/dev/kvm`へアクセスできる場合だけKVMを選択し、それ以外はTCGへフォールバック。
 - ゲスト起動前に`MemAvailable`とcgroup v2のメモリ制限を確認し、ホスト用メモリを残す。
 - CIのUEFI/TCGテストはカーネル、デスクトップセッション、DarwinOSLiteプロセスの起動を検査。実機のKVM、デバイス互換性、macOS 26ゲスト起動はまだ未検証。
@@ -72,7 +72,7 @@ ctest --test-dir build -C Release --output-on-failure
 | 仮想NIC / NAT のQEMU引数設定 | 実装済み（ゲスト側通信は未検証） |
 | macOS 26 のインストール・初回起動 | 未検証 |
 
-詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/standalone-architecture.md、docs/qemu-runtime.md を参照してください。Windows のホスト診断・EFI 検証・ストレージ準備は [docs/setup-automation.md](docs/setup-automation.md) と `scripts/Setup-DarwinOS.ps1` を参照してください。
+ホスト初回セットアップは [docs/ja/firstboot-setup.md](docs/ja/firstboot-setup.md) を参照。詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/standalone-architecture.md、docs/qemu-runtime.md を参照してください。Windows のホスト診断・EFI 検証・ストレージ準備は [docs/setup-automation.md](docs/setup-automation.md) と `scripts/Setup-DarwinOS.ps1` を参照してください。
 
 ## 制約
 
