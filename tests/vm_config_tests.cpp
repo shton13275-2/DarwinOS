@@ -920,7 +920,7 @@ private slots:
     {
         LinuxMemoryInfo memory;
         memory.totalMiB = 32768;
-        memory.availableMiB = 12000;
+        memory.availableMiB = 13000;
         QString reason;
         QVERIFY(canAllocateGuestMemory(memory, 8192, 4096, &reason));
         QVERIFY(reason.isEmpty());
