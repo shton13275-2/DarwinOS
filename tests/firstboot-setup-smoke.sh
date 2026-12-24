@@ -7,7 +7,7 @@ temp_root="$(mktemp -d)"
 trap 'rm -rf "$temp_root"' EXIT
 
 sh -n "$setup_script"
-DARWINOS_TEST_ROOT="$temp_root" "$setup_script" | grep -q 'DARWINOS_FIRSTBOOT_SETUP_COMPLETE'
+DARWINOS_TEST_ROOT="$temp_root" sh "$setup_script" | grep -q 'DARWINOS_FIRSTBOOT_SETUP_COMPLETE'
 
 home="$temp_root/home/darwinos"
 marker="$temp_root/var/lib/darwinos/first-boot-v1.complete"
@@ -20,7 +20,7 @@ grep -q 'temporary unless a persistent storage overlay' "$home/DarwinOS-firstboo
 
 # A second invocation must be harmless and must not rebuild or damage the report.
 before="$(sha256sum "$home/DarwinOS-firstboot-report.txt" | cut -d' ' -f1)"
-DARWINOS_TEST_ROOT="$temp_root" "$setup_script" | grep -q 'DARWINOS_FIRSTBOOT_SETUP_ALREADY_COMPLETE'
+DARWINOS_TEST_ROOT="$temp_root" sh "$setup_script" | grep -q 'DARWINOS_FIRSTBOOT_SETUP_ALREADY_COMPLETE'
 after="$(sha256sum "$home/DarwinOS-firstboot-report.txt" | cut -d' ' -f1)"
 test "$before" = "$after"
 
