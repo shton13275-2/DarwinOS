@@ -943,7 +943,7 @@ private slots:
         host.qemuWHPXSupported = false;
 
         const QString summary = host.summary();
-        QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows: yes")));
+        QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows: yes (firmware enabled or hypervisor active)")));
         QVERIFY(summary.contains(QStringLiteral("Windows hypervisor present: no")));
         QVERIFY(summary.contains(QStringLiteral("WHPX Windows optional feature: enabled")));
         QVERIFY(summary.contains(QStringLiteral("WHPX support in QEMU build: not detected")));
