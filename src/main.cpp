@@ -749,7 +749,7 @@ int main(int argc, char *argv[])
                 report.setIcon(assetsReady && backendReady ? QMessageBox::Information : QMessageBox::Warning);
                 report.setText(QStringLiteral("VM configuration saved: %1").arg(candidate.name));
                 report.setInformativeText(
-                    QStringLiteral("QEMU: %1\\nBoot files: %2\\n\\nGuest startup has not been tested.")
+                    QStringLiteral("QEMU: %1\nBoot files: %2\n\nGuest startup has not been tested.")
                         .arg(backendReady ? QStringLiteral("Available") : backendReason,
                              assetsReady ? QStringLiteral("Validation passed") : assetReason));
                 report.setStandardButtons(QMessageBox::Ok);
