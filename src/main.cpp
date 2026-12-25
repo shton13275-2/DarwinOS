@@ -454,11 +454,9 @@ int main(int argc, char *argv[])
                         setupButton->setEnabled(true);
                         installer->deleteLater();
                         if (status == QProcess::NormalExit && code == 0) {
+                            recheckButton->setProperty("resumeSetupAfterInstall", true);
                             if (recheckButton->isEnabled())
                                 recheckButton->click();
-                            else
-                                QMessageBox::information(&window, QStringLiteral("Installation finished"),
-                                    QStringLiteral("Wait for the current diagnostics to finish, then recheck QEMU."));
                         } else {
                             QMessageBox::warning(&window, QStringLiteral("Installation not completed"),
                                 QStringLiteral("Windows Package Manager exited with code %1. Retry or use manual download.").arg(code));
@@ -506,13 +504,13 @@ int main(int argc, char *argv[])
     QemuBackend backend;
     layout->addWidget(recheckButton);
     QObject::connect(recheckButton, &QPushButton::clicked, &window,
-                     [&window, recheckButton, hostStatus, exportHostButton, &backend] {
+                     [&window, recheckButton, hostStatus, exportHostButton, setupButton, &backend] {
         recheckButton->setEnabled(false);
         exportHostButton->setEnabled(false);
         hostStatus->setText(QStringLiteral("Checking host capabilities..."));
         auto *watcher = new QFutureWatcher<HostCapabilities>(&window);
         QObject::connect(watcher, &QFutureWatcher<HostCapabilities>::finished, &window,
-                         [watcher, recheckButton, hostStatus, exportHostButton, &window, &backend] {
+                         [watcher, recheckButton, hostStatus, exportHostButton, setupButton, &window, &backend] {
             const auto capabilities = watcher->result();
             hostStatus->setText(capabilities.summary());
             exportHostButton->setEnabled(true);
@@ -523,6 +521,15 @@ int main(int argc, char *argv[])
             if (refreshed) {
                 backend.setAccelerator(capabilities.canUseWHPX() ? QStringLiteral("whpx")
                     : (capabilities.canUseKVM() ? QStringLiteral("kvm") : QStringLiteral("tcg")));
+            }
+            const bool resumeSetup = recheckButton->property("resumeSetupAfterInstall").toBool();
+            recheckButton->setProperty("resumeSetupAfterInstall", false);
+            if (resumeSetup && refreshed && capabilities.qemuAvailable) {
+                if (QMessageBox::question(&window, QStringLiteral("QEMU ready"),
+                    QStringLiteral("QEMU was detected and the runtime backend was updated. Continue VM setup?"),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes)
+                    QTimer::singleShot(0, setupButton, [setupButton] { setupButton->click(); });
+                return;
             }
             QMessageBox::information(&window, QStringLiteral("Host diagnostics"),
                 !refreshed ? QStringLiteral("Diagnostics refreshed. Stop all VM sessions and recheck to update the runtime backend.")
