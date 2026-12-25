@@ -558,7 +558,7 @@ int main(int argc, char *argv[])
     // process startup cannot freeze the launcher.
     auto *hostWatcher = new QFutureWatcher<HostCapabilities>(&window);
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
-                     &window, [hostWatcher, hostStatus, &backend] {
+                     &window, [hostWatcher, hostStatus, exportHostButton, &backend] {
         const HostCapabilities capabilities = hostWatcher->result();
         const QString accelerator = capabilities.canUseWHPX()
             ? QStringLiteral("whpx")
