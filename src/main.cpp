@@ -11,6 +11,7 @@
 #include <QDesktopServices>
 #include <QProcess>
 #include "qemu_installation.h"
+#include <memory>
 #include <QUrl>
 #include <QFutureWatcher>
 #include <QFormLayout>
@@ -422,9 +423,11 @@ int main(int argc, char *argv[])
     auto *manageButtons = new QHBoxLayout();
     auto *recheckButton = new QPushButton(QStringLiteral("Recheck host capabilities"), central);
     recheckButton->setEnabled(false);
+    const auto installationState = std::make_shared<QemuInstallation::State>();
     auto *setupButton = new QPushButton(QStringLiteral("Setup assistant"), central);
     manageButtons->addWidget(setupButton);
-    QObject::connect(setupButton, &QPushButton::clicked, &window, [&window, addButton, hostStatus, exportHostButton, setupButton, recheckButton] {
+    QObject::connect(setupButton, &QPushButton::clicked, &window, [&window, addButton, hostStatus, exportHostButton, setupButton, recheckButton, installationState] {
+        if (installationState->running()) return;
         if (!exportHostButton->isEnabled()) {
             QMessageBox::information(&window, QStringLiteral("Setup assistant"),
                                      QStringLiteral("Host diagnostics are still running. Please try again when they finish."));
@@ -438,13 +441,14 @@ int main(int argc, char *argv[])
                                "Review any installer and Windows permission prompts. "
                                "After successful installation, host diagnostics will refresh automatically."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                if (!installationState->begin()) return;
                 auto *installer = new QProcess(&window);
                 setupButton->setEnabled(false);
                 recheckButton->setEnabled(false);
                 installer->setProcessChannelMode(QProcess::ForwardedChannels);
                 QObject::connect(installer, &QProcess::errorOccurred, &window,
-                    [installer, setupButton, recheckButton, &window](QProcess::ProcessError error) {
-                        if (error != QProcess::FailedToStart)
+                    [installer, setupButton, recheckButton, installationState, &window](QProcess::ProcessError error) {
+                        if (error != QProcess::FailedToStart || !installationState->finish())
                             return;
                         setupButton->setEnabled(true);
                         recheckButton->setEnabled(true);
@@ -453,7 +457,8 @@ int main(int argc, char *argv[])
                         installer->deleteLater();
                     });
                 QObject::connect(installer, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
-                    &window, [installer, setupButton, recheckButton, &window](int code, QProcess::ExitStatus status) {
+                    &window, [installer, setupButton, recheckButton, installationState, &window](int code, QProcess::ExitStatus status) {
+                        if (!installationState->finish()) return;
                         setupButton->setEnabled(true);
                         recheckButton->setEnabled(true);
                         installer->deleteLater();
