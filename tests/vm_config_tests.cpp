@@ -149,6 +149,30 @@ private slots:
         QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
     }
 
+    void qemuInstallationProcessFailureAndRetry()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QemuInstallation::State state;
+        QProcess process;
+        QSignalSpy errors(&process, &QProcess::errorOccurred);
+        int recovered = 0;
+        QObject::connect(&process, &QProcess::errorOccurred, &process,
+            [&](QProcess::ProcessError error) {
+                if (error == QProcess::FailedToStart && state.finish())
+                    ++recovered;
+            });
+        for (int attempt = 1; attempt <= 2; ++attempt) {
+            QVERIFY(state.begin());
+            QVERIFY(!state.begin());
+            process.start(dir.filePath(QStringLiteral("nonexistent-installer.exe")), QStringList{});
+            QTRY_COMPARE_WITH_TIMEOUT(recovered, attempt, 5000);
+            QCOMPARE(errors.size(), attempt);
+            QVERIFY(!state.running());
+            QCOMPARE(process.state(), QProcess::NotRunning);
+        }
+    }
+
     void qemuInstallationOutputLimit()
     {
         QByteArray output;
