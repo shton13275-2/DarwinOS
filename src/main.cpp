@@ -304,6 +304,8 @@ int main(int argc, char *argv[])
     status->setObjectName(QStringLiteral("statusLabel"));
     status->setWordWrap(true);
 
+    auto *exportHostButton = new QPushButton(QStringLiteral("Save host diagnostics..."), central);
+    exportHostButton->setEnabled(false);
     auto *addButton = new QPushButton(QStringLiteral("New VM"), central);
     auto *editButton = new QPushButton(QStringLiteral("Edit"), central);
     auto *deleteButton = new QPushButton(QStringLiteral("Delete"), central);
@@ -313,6 +315,24 @@ int main(int argc, char *argv[])
     stopButton->setMinimumHeight(44);
 
     auto *manageButtons = new QHBoxLayout();
+    auto *setupButton = new QPushButton(QStringLiteral("Setup assistant"), central);
+    manageButtons->addWidget(setupButton);
+    QObject::connect(setupButton, &QPushButton::clicked, &window, [&window, addButton, hostStatus, exportHostButton] {
+        if (!exportHostButton->isEnabled()) {
+            QMessageBox::information(&window, QStringLiteral("Setup assistant"),
+                                     QStringLiteral("Host diagnostics are still running. Please try again when they finish."));
+            return;
+        }
+        QMessageBox prompt(&window);
+        prompt.setWindowTitle(QStringLiteral("Setup assistant"));
+        prompt.setTextFormat(Qt::PlainText);
+        prompt.setText(QStringLiteral("Review host diagnostics before creating a VM."));
+        prompt.setDetailedText(hostStatus->text());
+        prompt.setInformativeText(QStringLiteral("Next, select your boot files and use Prepare storage to create private VM storage. Existing files are not overwritten."));
+        prompt.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
+        if (prompt.exec() == QMessageBox::Ok)
+            addButton->click();
+    });
     manageButtons->addWidget(addButton);
     manageButtons->addWidget(editButton);
     manageButtons->addWidget(deleteButton);
@@ -321,8 +341,7 @@ int main(int argc, char *argv[])
     layout->addWidget(title);
     layout->addWidget(subtitle);
     layout->addWidget(hostStatus);
-    auto *exportHostButton = new QPushButton(QStringLiteral("Save host diagnostics..."), central);
-    exportHostButton->setEnabled(false);
+
     layout->addWidget(exportHostButton);
     QObject::connect(exportHostButton, &QPushButton::clicked, &window, [&window, hostStatus] {
         const QString path = QFileDialog::getSaveFileName(
@@ -561,7 +580,7 @@ int main(int argc, char *argv[])
     // process startup cannot freeze the launcher.
     auto *hostWatcher = new QFutureWatcher<HostCapabilities>(&window);
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
-                     &window, [hostWatcher, hostStatus, exportHostButton, addButton, offerFirstSetup, &window, &configs, &backend] {
+                     &window, [hostWatcher, hostStatus, exportHostButton, setupButton, offerFirstSetup, &window, &configs, &backend] {
         const HostCapabilities capabilities = hostWatcher->result();
         const QString accelerator = capabilities.canUseWHPX()
             ? QStringLiteral("whpx")
@@ -572,7 +591,7 @@ int main(int argc, char *argv[])
         exportHostButton->setEnabled(true);
         hostWatcher->deleteLater();
         if (offerFirstSetup && configs.isEmpty()) {
-            QTimer::singleShot(0, &window, [&window, &configs, addButton] {
+            QTimer::singleShot(0, &window, [&window, &configs, setupButton] {
                 if (!configs.isEmpty() || QApplication::activeModalWidget())
                     return;
                 if (QMessageBox::question(&window, QStringLiteral("First-time setup"),
@@ -580,7 +599,7 @@ int main(int argc, char *argv[])
                                    "You can select existing boot files and prepare private storage in VM Settings. "
                                    "You can also skip setup and use New VM later."),
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes)
-                    addButton->click();
+                    setupButton->click();
             });
         }
     });
