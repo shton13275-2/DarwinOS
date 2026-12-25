@@ -41,7 +41,8 @@ namespace
 class VmSettingsDialog final : public QDialog
 {
 public:
-    explicit VmSettingsDialog(const VmConfig &config, QWidget *parent = nullptr)
+    explicit VmSettingsDialog(const VmConfig &config, QWidget *parent = nullptr,
+                              bool suggestPreparedAssets = false)
         : QDialog(parent), originalId(config.id)
     {
         setWindowTitle(QStringLiteral("VM Settings"));
@@ -294,6 +295,21 @@ public:
 
         connect(saveButton, &QPushButton::clicked, this, [this] { accept(); });
         connect(cancelButton, &QPushButton::clicked, this, [this] { reject(); });
+#ifdef Q_OS_WIN
+        if (suggestPreparedAssets && config.ovmfCodePath.isEmpty() &&
+            config.ovmfVarsPath.isEmpty() && config.openCoreDiskPath.isEmpty() &&
+            config.systemDiskPath.isEmpty()) {
+            const QString root = qEnvironmentVariable("LOCALAPPDATA");
+            if (!root.isEmpty()) {
+                const QFileInfo manifest(QDir(root).filePath(
+                    QStringLiteral("DarwinOS/Assets/macOS26/darwinos-assets.json")));
+                if (manifest.isFile() && manifest.isReadable())
+                    QTimer::singleShot(0, importButton, [importButton] { importButton->click(); });
+            }
+        }
+#else
+        Q_UNUSED(suggestPreparedAssets);
+#endif
     }
 
     VmConfig config() const
@@ -517,7 +533,7 @@ int main(int argc, char *argv[])
     QObject::connect(addButton, &QPushButton::clicked, &window, [&] {
         VmConfig fresh;
         fresh.name = QStringLiteral("New VM");
-        VmSettingsDialog dialog(fresh, &window);
+        VmSettingsDialog dialog(fresh, &window, configs.isEmpty());
         if (dialog.exec() != QDialog::Accepted)
             return;
         const VmConfig candidate = dialog.config();
