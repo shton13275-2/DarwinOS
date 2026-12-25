@@ -1,6 +1,7 @@
 #include "config_store.h"
 #include "vm_config.h"
 #include "setup_draft.h"
+#include "qemu_installation.h"
 #include "virtualization_backend.h"
 #include "runtime_state.h"
 #include "vm_lifecycle_controller.h"
@@ -146,6 +147,19 @@ private slots:
         QVERIFY(!summary.contains(QStringLiteral("SSE4.2=not exposed to Windows")));
         QVERIFY(!summary.contains(QStringLiteral("AVX=not exposed to Windows")));
         QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
+    }
+
+    void qemuInstallationPolicy()
+    {
+        const QStringList expected{QStringLiteral("install"), QStringLiteral("--id"),
+            QStringLiteral("SoftwareFreedomConservancy.QEMU"), QStringLiteral("--exact"),
+            QStringLiteral("--source"), QStringLiteral("winget"), QStringLiteral("--interactive")};
+        QCOMPARE(QemuInstallation::arguments(), expected);
+        QVERIFY(QemuInstallation::succeeded(0, QProcess::NormalExit));
+        QVERIFY(!QemuInstallation::succeeded(1, QProcess::NormalExit));
+        QVERIFY(!QemuInstallation::succeeded(-1, QProcess::NormalExit));
+        QVERIFY(!QemuInstallation::succeeded(0, QProcess::CrashExit));
+        QVERIFY(!QemuInstallation::succeeded(1, QProcess::CrashExit));
     }
 
     void setupDraftRoundTrip()
