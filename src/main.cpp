@@ -10,6 +10,7 @@
 #include <QDialog>
 #include <QDesktopServices>
 #include <QProcess>
+#include "qemu_installation.h"
 #include <QUrl>
 #include <QFutureWatcher>
 #include <QFormLayout>
@@ -456,7 +457,7 @@ int main(int argc, char *argv[])
                         setupButton->setEnabled(true);
                         recheckButton->setEnabled(true);
                         installer->deleteLater();
-                        if (status == QProcess::NormalExit && code == 0) {
+                        if (QemuInstallation::succeeded(code, status)) {
                             recheckButton->setProperty("resumeSetupAfterInstall", true);
                             if (recheckButton->isEnabled())
                                 recheckButton->click();
@@ -465,10 +466,7 @@ int main(int argc, char *argv[])
                                 QStringLiteral("Windows Package Manager exited with code %1. Retry or use manual download.").arg(code));
                         }
                     });
-                installer->start(winget, {QStringLiteral("install"),
-                    QStringLiteral("--id"), QStringLiteral("SoftwareFreedomConservancy.QEMU"),
-                    QStringLiteral("--exact"), QStringLiteral("--source"), QStringLiteral("winget"),
-                    QStringLiteral("--interactive")});
+                installer->start(winget, QemuInstallation::arguments());
                 return;
             }
             const auto choice = QMessageBox::question(&window, QStringLiteral("QEMU not found"),
