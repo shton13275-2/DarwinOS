@@ -147,6 +147,31 @@ private slots:
         QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
     }
 
+    void qemuBackendRefreshesIdleExecutable()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString missing = directory.filePath(QStringLiteral("missing-qemu"));
+        const QString present = directory.filePath(QStringLiteral("qemu-fixture"));
+        QFile fixture(present);
+        QVERIFY(fixture.open(QIODevice::WriteOnly));
+        QCOMPARE(fixture.write("fixture"), qint64(7));
+        fixture.close();
+
+        QemuBackend backend(missing);
+        QString reason;
+        QVERIFY(!backend.isAvailable(&reason));
+        QVERIFY(!reason.isEmpty());
+        QVERIFY(backend.refreshExecutable(present));
+        QVERIFY(backend.isAvailable(&reason));
+        QVERIFY(reason.isEmpty());
+        QVERIFY(backend.refreshExecutable(QString()));
+        QVERIFY(!backend.isAvailable(&reason));
+        QVERIFY(!reason.isEmpty());
+        QVERIFY(backend.refreshExecutable(missing));
+        QVERIFY(!backend.isAvailable());
+    }
+
     void qemuBackendAcceptsOnlyPlatformAccelerators()
     {
         QemuBackend backend(QStringLiteral("unused"));
