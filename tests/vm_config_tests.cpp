@@ -149,6 +149,38 @@ private slots:
         QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
     }
 
+    void qemuInstallationProcessCompletion()
+    {
+        for (const int expectedCode : {0, 7}) {
+            QProcess process;
+            process.setProcessChannelMode(QProcess::MergedChannels);
+            QemuInstallation::State state;
+            QByteArray output;
+            bool completed = false;
+            bool success = false;
+            int actualCode = -1;
+            QObject::connect(&process, &QProcess::readyRead, &process, [&] {
+                QemuInstallation::appendOutput(output, process.readAll());
+            });
+            QObject::connect(&process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                &process, [&](int code, QProcess::ExitStatus status) {
+                    QemuInstallation::appendOutput(output, process.readAll());
+                    actualCode = code;
+                    success = QemuInstallation::succeeded(code, status);
+                    completed = state.finish();
+                });
+            QVERIFY(state.begin());
+            process.start(QCoreApplication::applicationFilePath(),
+                {QStringLiteral("--installer-test-fixture"), QString::number(expectedCode)});
+            QTRY_VERIFY_WITH_TIMEOUT(completed, 10000);
+            QCOMPARE(actualCode, expectedCode);
+            QCOMPARE(success, expectedCode == 0);
+            QVERIFY(!state.running());
+            QVERIFY(output.contains("fixture stdout"));
+            QVERIFY(output.contains("fixture stderr"));
+        }
+    }
+
     void qemuInstallationProcessFailureAndRetry()
     {
         QTemporaryDir dir;
@@ -1130,6 +1162,14 @@ private slots:
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    const QStringList args = app.arguments();
+    if (args.size() == 3 && args.at(1) == QStringLiteral("--installer-test-fixture")) {
+        std::fprintf(stdout, "fixture stdout\n");
+        std::fprintf(stderr, "fixture stderr\n");
+        std::fflush(stdout);
+        std::fflush(stderr);
+        return args.at(2).toInt();
+    }
     VmConfigTests tests;
     const int result = QTest::qExec(&tests, argc, argv);
     std::fprintf(stderr, "[QTTEST-EXIT] %d\\n", result);
