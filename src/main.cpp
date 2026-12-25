@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QDialog>
 #include <QDesktopServices>
+#include <QProcess>
 #include <QUrl>
 #include <QFutureWatcher>
 #include <QFormLayout>
@@ -428,6 +429,23 @@ int main(int argc, char *argv[])
         }
 #ifdef Q_OS_WIN
         if (findQemuExecutable().isEmpty()) {
+            const QString winget = QStandardPaths::findExecutable(QStringLiteral("winget.exe"));
+            if (!winget.isEmpty() && QMessageBox::question(&window, QStringLiteral("Install QEMU"),
+                QStringLiteral("Start QEMU installation using Windows Package Manager? "
+                               "Review any installer and Windows permission prompts. "
+                               "After installation finishes, use Recheck host capabilities."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                if (QProcess::startDetached(winget, {QStringLiteral("install"),
+                    QStringLiteral("--id"), QStringLiteral("SoftwareFreedomConservancy.QEMU"),
+                    QStringLiteral("--exact"), QStringLiteral("--source"), QStringLiteral("winget"),
+                    QStringLiteral("--interactive")})) {
+                    QMessageBox::information(&window, QStringLiteral("Installation requested"),
+                        QStringLiteral("Windows Package Manager was launched. Installation completion has not been verified."));
+                    return;
+                }
+                QMessageBox::warning(&window, QStringLiteral("Installation could not start"),
+                    QStringLiteral("Use the manual download option instead."));
+            }
             const auto choice = QMessageBox::question(&window, QStringLiteral("QEMU not found"),
                 QStringLiteral("QEMU is required to start virtual machines. Open the official QEMU download page? "
                                "After installation, use Recheck host capabilities. Choose No to configure a VM without QEMU."),
