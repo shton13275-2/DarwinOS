@@ -441,6 +441,27 @@ int main(int argc, char *argv[])
     layout->addWidget(subtitle);
     layout->addWidget(hostStatus);
 
+    auto *recheckButton = new QPushButton(QStringLiteral("Recheck host capabilities"), central);
+    recheckButton->setEnabled(false);
+    layout->addWidget(recheckButton);
+    QObject::connect(recheckButton, &QPushButton::clicked, &window,
+                     [&window, recheckButton, hostStatus, exportHostButton] {
+        recheckButton->setEnabled(false);
+        exportHostButton->setEnabled(false);
+        hostStatus->setText(QStringLiteral("Checking host capabilities..."));
+        auto *watcher = new QFutureWatcher<HostCapabilities>(&window);
+        QObject::connect(watcher, &QFutureWatcher<HostCapabilities>::finished, &window,
+                         [watcher, recheckButton, hostStatus, exportHostButton, &window] {
+            const auto capabilities = watcher->result();
+            hostStatus->setText(capabilities.summary());
+            exportHostButton->setEnabled(true);
+            recheckButton->setEnabled(true);
+            watcher->deleteLater();
+            QMessageBox::information(&window, QStringLiteral("Host diagnostics"),
+                QStringLiteral("Diagnostics refreshed. Restart DarwinOS after installing or changing QEMU to refresh the runtime backend."));
+        });
+        watcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
+    });
     layout->addWidget(exportHostButton);
     QObject::connect(exportHostButton, &QPushButton::clicked, &window, [&window, hostStatus] {
         const QString path = QFileDialog::getSaveFileName(
@@ -702,7 +723,7 @@ int main(int argc, char *argv[])
     // process startup cannot freeze the launcher.
     auto *hostWatcher = new QFutureWatcher<HostCapabilities>(&window);
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
-                     &window, [hostWatcher, hostStatus, exportHostButton, setupButton, offerFirstSetup, &window, &configs, &backend] {
+                     &window, [hostWatcher, hostStatus, exportHostButton, recheckButton, setupButton, offerFirstSetup, &window, &configs, &backend] {
         const HostCapabilities capabilities = hostWatcher->result();
         const QString accelerator = capabilities.canUseWHPX()
             ? QStringLiteral("whpx")
@@ -711,6 +732,7 @@ int main(int argc, char *argv[])
         backend.setAccelerator(accelerator);
         hostStatus->setText(capabilities.summary());
         exportHostButton->setEnabled(true);
+        recheckButton->setEnabled(true);
         hostWatcher->deleteLater();
         if (offerFirstSetup && configs.isEmpty()) {
             QTimer::singleShot(0, &window, [&window, &configs, setupButton] {
