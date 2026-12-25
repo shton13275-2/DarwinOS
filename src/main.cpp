@@ -4,6 +4,7 @@
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
 #include "qemu_asset_provisioner.h"
+#include "qemu_executable_finder.h"
 
 #include <QApplication>
 #include <QDialog>
@@ -192,7 +193,20 @@ public:
             if (templatePath.isEmpty())
                 return;
 
-            QString qemuImg = QStandardPaths::findExecutable(QStringLiteral("qemu-img"));
+            QString qemuImg;
+            const QString qemu = findQemuExecutable();
+            if (!qemu.isEmpty()) {
+#ifdef Q_OS_WIN
+                const QString toolName = QStringLiteral("qemu-img.exe");
+#else
+                const QString toolName = QStringLiteral("qemu-img");
+#endif
+                const QFileInfo sibling(QFileInfo(qemu).dir().filePath(toolName));
+                if (sibling.isFile() && sibling.isExecutable())
+                    qemuImg = sibling.absoluteFilePath();
+            }
+            if (qemuImg.isEmpty())
+                qemuImg = QStandardPaths::findExecutable(QStringLiteral("qemu-img"));
             if (qemuImg.isEmpty()) {
                 qemuImg = QFileDialog::getOpenFileName(
                     this, QStringLiteral("Select qemu-img executable"),
