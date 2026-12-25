@@ -8,6 +8,8 @@
 
 #include <QApplication>
 #include <QDialog>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QFutureWatcher>
 #include <QFormLayout>
 #include <QFont>
@@ -422,6 +424,22 @@ int main(int argc, char *argv[])
                                      QStringLiteral("Host diagnostics are still running. Please try again when they finish."));
             return;
         }
+#ifdef Q_OS_WIN
+        if (findQemuExecutable().isEmpty()) {
+            const auto choice = QMessageBox::question(&window, QStringLiteral("QEMU not found"),
+                QStringLiteral("QEMU is required to start virtual machines. Open the official QEMU download page? "
+                               "After installation, restart DarwinOS. Choose No to configure a VM without QEMU."),
+                QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Yes);
+            if (choice == QMessageBox::Cancel)
+                return;
+            if (choice == QMessageBox::Yes) {
+                if (!QDesktopServices::openUrl(QUrl(QStringLiteral("https://www.qemu.org/download/"))))
+                    QMessageBox::warning(&window, QStringLiteral("Cannot open browser"),
+                                         QStringLiteral("Visit https://www.qemu.org/download/ manually."));
+                return;
+            }
+        }
+#endif
         QMessageBox prompt(&window);
         prompt.setWindowTitle(QStringLiteral("Setup assistant"));
         prompt.setTextFormat(Qt::PlainText);
