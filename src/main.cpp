@@ -445,19 +445,30 @@ int main(int argc, char *argv[])
                 auto *installer = new QProcess(&window);
                 setupButton->setEnabled(false);
                 recheckButton->setEnabled(false);
-                installer->setProcessChannelMode(QProcess::ForwardedChannels);
+                setupButton->setText(QStringLiteral("Installing QEMU..."));
+                installer->setProcessChannelMode(QProcess::MergedChannels);
+                const auto output = std::make_shared<QByteArray>();
+                const auto drainOutput = [installer, output] {
+                    output->append(installer->readAll());
+                    constexpr qsizetype limit = 64 * 1024;
+                    if (output->size() > limit)
+                        output->remove(0, output->size() - limit);
+                };
+                QObject::connect(installer, &QProcess::readyRead, installer, drainOutput);
                 QObject::connect(installer, &QProcess::errorOccurred, &window,
                     [installer, setupButton, recheckButton, installationState, &window](QProcess::ProcessError error) {
                         if (error != QProcess::FailedToStart || !installationState->finish())
                             return;
+                        setupButton->setText(QStringLiteral("Setup assistant"));
                         setupButton->setEnabled(true);
                         recheckButton->setEnabled(true);
                         QMessageBox::warning(&window, QStringLiteral("Installation could not start"),
-                            QStringLiteral("Open Setup assistant again to retry or use manual download."));
+                            QStringLiteral("%1\nOpen Setup assistant again to retry or use manual download.").arg(installer->errorString()));
                         installer->deleteLater();
                     });
                 QObject::connect(installer, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
-                    &window, [installer, setupButton, recheckButton, installationState, &window](int code, QProcess::ExitStatus status) {
+                    &window, [installer, setupButton, recheckButton, installationState, output, drainOutput, &window](int code, QProcess::ExitStatus status) {
+                        drainOutput();
                         if (!installationState->finish()) return;
                         setupButton->setEnabled(true);
                         recheckButton->setEnabled(true);
@@ -467,8 +478,12 @@ int main(int argc, char *argv[])
                             if (recheckButton->isEnabled())
                                 recheckButton->click();
                         } else {
-                            QMessageBox::warning(&window, QStringLiteral("Installation not completed"),
-                                QStringLiteral("Windows Package Manager exited with code %1. Retry or use manual download.").arg(code));
+                            QMessageBox failure(QMessageBox::Warning, QStringLiteral("Installation not completed"),
+                                QStringLiteral("Windows Package Manager exited with code %1. Retry or use manual download.").arg(code),
+                                QMessageBox::Ok, &window);
+                            failure.setTextFormat(Qt::PlainText);
+                            failure.setDetailedText(QString::fromUtf8(*output));
+                            failure.exec();
                         }
                     });
                 installer->start(winget, QemuInstallation::arguments());
