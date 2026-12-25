@@ -2,7 +2,7 @@
 
 DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS ゲストの起動を目指す軽量ランチャー／仮想マシン管理基盤の試作です。現在は Windows 向け Qt 6 アプリとして開発しています。
 
-**現時点で macOS ゲストの起動は未対応です。** QEMU プロセスの起動・停止と QMP 管理を実装していますが、ブートディスクや macOS ファームウェアはまだ接続していません。
+**現時点で macOS ゲストの起動成功は未確認です。** QEMU プロセスの起動・停止と QMP 管理に加え、OVMF ファームウェア、OpenCore ディスク、macOS 用仮想ディスク、任意のインストーラー ISO を接続する引数生成を実装しています。実際の OpenCore 起動・インストーラー表示・macOS インストールはまだ検証できていません。
 
 ## 現在の機能
 
@@ -15,6 +15,10 @@ DarwinOS Lite は、Windows 11 x86-64 を初期ホスト目標として、macOS 
 - PATH 上の QEMU 実行ファイル・バージョン・QEMU ビルド内の WHPX 対応状況の診断
 - DISM による Windows WHPX オプション機能の読み取り専用状態確認（有効・無効・不明）
 - QEMU プロセスの非同期起動・QMP 接続・停止（ゲスト OS の起動とは区別）
+- OVMF / OpenCore / system qcow2 の接続と、任意の macOS インストーラー ISO の CD-ROM 接続
+- ブート資産設定時のQEMU画面表示、標準VGA、USBキーボード・ポインター
+- ブート資産設定時のIntel E1000仮想NICとユーザーモードNAT（ゲスト側の通信は未検証）
+- VM ごとの OVMF variables ファイルと sparse qcow2 ディスクの準備
 - Qt Test / CTest による自動テスト
 - GitHub Actions による Windows ビルド・テスト
 
@@ -41,7 +45,10 @@ ctest --test-dir build -C Release --output-on-failure
 | Windows WHPX オプション機能の状態検出 | 実装済み（照会失敗時は不明） |
 | QEMU プロセス・QMP 実行基盤 | 実装済み（最小ヘッドレス構成） |
 | QEMU プロセスの起動・停止 | 実装済み |
-| macOS の起動 | 未実装 |
+| UEFI / OpenCore / system disk / installer ISO の QEMU 接続 | 実装済み（引数生成・設定保存。実機未検証） |
+| OpenCore の実起動・macOS インストーラー表示 | 未検証 |
+| 仮想NIC / NAT のQEMU引数設定 | 実装済み（ゲスト側通信は未検証） |
+| macOS のインストール・初回起動 | 未検証 |
 
 詳しい計画は docs/roadmap.md、docs/backend-selection.md、docs/qemu-runtime.md を参照してください。
 

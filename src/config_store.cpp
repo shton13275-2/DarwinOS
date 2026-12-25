@@ -34,6 +34,7 @@ bool parseVm(const QJsonObject &object, VmConfig *config, QString *error,
     loaded.ovmfVarsPath = object.value(QStringLiteral("ovmfVarsPath")).toString();
     loaded.openCoreDiskPath = object.value(QStringLiteral("openCoreDiskPath")).toString();
     loaded.systemDiskPath = object.value(QStringLiteral("systemDiskPath")).toString();
+    loaded.installerIsoPath = object.value(QStringLiteral("installerIsoPath")).toString();
 
     QString validationError;
     if (!loaded.isValid(&validationError)) {
@@ -58,6 +59,7 @@ QJsonObject toJson(const VmConfig &config)
     object.insert(QStringLiteral("ovmfVarsPath"), config.ovmfVarsPath);
     object.insert(QStringLiteral("openCoreDiskPath"), config.openCoreDiskPath);
     object.insert(QStringLiteral("systemDiskPath"), config.systemDiskPath);
+    object.insert(QStringLiteral("installerIsoPath"), config.installerIsoPath);
     return object;
 }
 }

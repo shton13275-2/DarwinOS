@@ -2,9 +2,9 @@ name: Windows Build
 
 on:
   push:
-    branches: ['**']
-  pull_request:
     branches: [main]
+  pull_request:
+    branches: [main, feature/macos-installer-media-09]
   workflow_dispatch:
 
 permissions:

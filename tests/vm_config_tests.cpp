@@ -113,6 +113,10 @@ private slots:
         QCOMPARE(args.at(accelIndex + 1), QStringLiteral("whpx"));
         QVERIFY(args.contains(QStringLiteral("-qmp")));
         QVERIFY(args.contains(QStringLiteral("stdio")));
+        QVERIFY(args.contains(QStringLiteral("-display")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-display")) + 1), QStringLiteral("none"));
+        QVERIFY(!args.contains(QStringLiteral("-netdev")));
+        QVERIFY(!args.contains(QStringLiteral("e1000-82545em,netdev=net0")));
     }
 
     void qemuBootAssetsAreAddedToArguments()
@@ -123,13 +127,72 @@ private slots:
         assets.ovmfVars = QStringLiteral("C:/VM/OVMF_VARS.fd");
         assets.openCoreDisk = QStringLiteral("C:/VM/OpenCore.raw");
         assets.systemDisk = QStringLiteral("C:/VM/macOS.qcow2");
+        assets.installerIso = QStringLiteral("C:/VM/Install macOS.iso");
         const QStringList args = QemuBackend::buildArguments(config, QStringLiteral("whpx"), assets);
+        QVERIFY(args.contains(QStringLiteral("-display")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-display")) + 1), QStringLiteral("default"));
+        QVERIFY(args.contains(QStringLiteral("-vga")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-vga")) + 1), QStringLiteral("std"));
+        QVERIFY(args.contains(QStringLiteral("qemu-xhci,id=usb")));
+        QVERIFY(args.contains(QStringLiteral("usb-kbd,bus=usb.0")));
+        QVERIFY(args.contains(QStringLiteral("usb-tablet,bus=usb.0")));
+        QVERIFY(!args.contains(QStringLiteral("isa-applesmc")));
+        QVERIFY(!args.contains(QStringLiteral("ich9-ahci,id=sata")));
+        const int netdevIndex = args.indexOf(QStringLiteral("-netdev"));
+        QVERIFY(netdevIndex >= 0);
+        QCOMPARE(args.at(netdevIndex + 1), QStringLiteral("user,id=net0"));
+        const int nicIndex = args.indexOf(QStringLiteral("-device"), netdevIndex + 2);
+        QVERIFY(nicIndex >= 0);
+        QCOMPARE(args.at(nicIndex + 1), QStringLiteral("e1000-82545em,netdev=net0"));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=C:/VM/OVMF_CODE.fd")));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=system,format=qcow2,file=C:/VM/macOS.qcow2")));
-        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.2,drive=opencore,bootindex=1")));
-        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=sata.3,drive=system,bootindex=2")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.2,drive=opencore,bootindex=1")));
+        QVERIFY(args.contains(QStringLiteral("if=none,id=installer,media=cdrom,readonly=on,format=raw,file=C:/VM/Install macOS.iso")));
+        QVERIFY(args.contains(QStringLiteral("ide-cd,bus=ide.1,drive=installer,bootindex=2")));
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=3")));
+    }
+
+    void qemuInstallerIsoIsOptionalAndValidatedWhenProvided()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto makeFile = [&directory](const QString &name) {
+            const QString path = directory.filePath(name);
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly))
+                return QString();
+            file.write("test");
+            file.close();
+            return path;
+        };
+
+        QemuBootAssets assets;
+        assets.ovmfCode = makeFile(QStringLiteral("OVMF_CODE.fd"));
+        assets.ovmfVars = makeFile(QStringLiteral("OVMF_VARS.fd"));
+        assets.openCoreDisk = makeFile(QStringLiteral("OpenCore.raw"));
+        assets.systemDisk = makeFile(QStringLiteral("system.qcow2"));
+        QVERIFY(!assets.ovmfCode.isEmpty());
+        QVERIFY(!assets.ovmfVars.isEmpty());
+        QVERIFY(!assets.openCoreDisk.isEmpty());
+        QVERIFY(!assets.systemDisk.isEmpty());
+
+        QString reason;
+        QVERIFY2(assets.isValid(&reason), qPrintable(reason));
+        VmConfig config;
+        QStringList args = QemuBackend::buildArguments(config, QStringLiteral("tcg"), assets);
+        QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=2")));
+        QVERIFY(!args.contains(QStringLiteral("ide-cd,bus=ide.1,drive=installer,bootindex=2")));
+
+        assets.installerIso = directory.filePath(QStringLiteral("missing-installer.iso"));
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("Installer ISO")));
+
+        QemuBootAssets incomplete;
+        incomplete.installerIso = makeFile(QStringLiteral("standalone-installer.iso"));
+        QVERIFY(!incomplete.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("requires OVMF")));
     }
 
     void qemuBootAssetsRejectMissingFiles()
@@ -264,6 +327,7 @@ private slots:
         expected.ovmfVarsPath = QStringLiteral("C:/VM/OVMF_VARS.fd");
         expected.openCoreDiskPath = QStringLiteral("C:/VM/OpenCore.raw");
         expected.systemDiskPath = QStringLiteral("C:/VM/macOS.qcow2");
+        expected.installerIsoPath = QStringLiteral("C:/VM/Install macOS.iso");
 
         QString error;
         QVERIFY2(ConfigStore::save(expected, &error), qPrintable(error));
@@ -279,6 +343,7 @@ private slots:
         QCOMPARE(actual.ovmfVarsPath, expected.ovmfVarsPath);
         QCOMPARE(actual.openCoreDiskPath, expected.openCoreDiskPath);
         QCOMPARE(actual.systemDiskPath, expected.systemDiskPath);
+        QCOMPARE(actual.installerIsoPath, expected.installerIsoPath);
     }
 
     void savesAndLoadsMultipleVMs()
