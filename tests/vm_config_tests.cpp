@@ -186,6 +186,48 @@ private slots:
         QVERIFY(!SetupDraft::restore(settings, restored));
     }
 
+    void setupDraftRejectsInvalidId()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings settings(dir.filePath(QStringLiteral("draft.ini")), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("setup/draft/present"), true);
+        settings.setValue(QStringLiteral("setup/draft/id"), QStringLiteral("invalid"));
+        VmConfig target;
+        const QString originalId = target.id;
+        QVERIFY(!SetupDraft::restore(settings, target));
+        QCOMPARE(target.id, originalId);
+    }
+
+    void setupDraftOverwriteAndDiscardPreserveAssets()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings settings(dir.filePath(QStringLiteral("draft.ini")), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("setup/skipAutomaticPrompt"), true);
+        VmConfig original;
+        original.systemDiskPath = dir.filePath(QStringLiteral("system.qcow2"));
+        QFile disk(original.systemDiskPath);
+        QVERIFY(disk.open(QIODevice::WriteOnly));
+        QCOMPARE(disk.write("fixture"), qint64(7));
+        disk.close();
+        QVERIFY(SetupDraft::save(settings, original));
+        original.name = QStringLiteral("Updated draft");
+        original.cpuCores = 8;
+        QVERIFY(SetupDraft::save(settings, original));
+        VmConfig restored;
+        QVERIFY(SetupDraft::restore(settings, restored));
+        QCOMPARE(restored.name, original.name);
+        QCOMPARE(restored.cpuCores, original.cpuCores);
+        QCOMPARE(restored.systemDiskPath, original.systemDiskPath);
+        QVERIFY(SetupDraft::clear(settings));
+        QVERIFY(SetupDraft::clear(settings));
+        QVERIFY(!SetupDraft::exists(settings));
+        QVERIFY(settings.value(QStringLiteral("setup/skipAutomaticPrompt")).toBool());
+        QVERIFY(disk.open(QIODevice::ReadOnly));
+        QCOMPARE(disk.readAll(), QByteArray("fixture"));
+    }
+
     void qemuBackendRefreshesIdleExecutable()
     {
         QTemporaryDir directory;
