@@ -28,6 +28,11 @@ public:
  void startAsync(const VmConfig &, Completion) override;
  void stopAsync(const QString &, Completion) override;
  void setAccelerator(const QString &);
+ bool refreshExecutable(const QString &executable) {
+  if (!m_sessions.isEmpty()) return false;
+  m_executable = executable;
+  return true;
+ }
  static QStringList buildArguments(const VmConfig &, const QString &);
  static QStringList buildArguments(const VmConfig &, const QString &, const QemuBootAssets &);
  static QString formatProcessExitDiagnostic(int exitCode, QProcess::ExitStatus status,
