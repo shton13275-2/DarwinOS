@@ -542,11 +542,34 @@ int main(int argc, char *argv[])
             QMessageBox::warning(&window, QStringLiteral("Invalid settings"), error);
             return;
         }
+        const bool firstVm = configs.isEmpty();
         configs.append(candidate);
-        if (persist())
+        if (persist()) {
             refresh();
-        else
+            if (firstVm) {
+                const QemuBootAssets assets{candidate.ovmfCodePath, candidate.ovmfVarsPath,
+                    candidate.openCoreDiskPath, candidate.systemDiskPath, candidate.installerIsoPath};
+                QString assetReason;
+                const bool assetsReady = assets.isConfigured() && assets.isValid(&assetReason);
+                if (!assets.isConfigured())
+                    assetReason = QStringLiteral("Boot files have not been configured.");
+                QString backendReason;
+                const bool backendReady = backend.isAvailable(&backendReason);
+                QMessageBox report(&window);
+                report.setWindowTitle(QStringLiteral("Setup summary"));
+                report.setTextFormat(Qt::PlainText);
+                report.setIcon(assetsReady && backendReady ? QMessageBox::Information : QMessageBox::Warning);
+                report.setText(QStringLiteral("VM configuration saved: %1").arg(candidate.name));
+                report.setInformativeText(
+                    QStringLiteral("QEMU: %1\\nBoot files: %2\\n\\nGuest startup has not been tested.")
+                        .arg(backendReady ? QStringLiteral("Available") : backendReason,
+                             assetsReady ? QStringLiteral("Validation passed") : assetReason));
+                report.setStandardButtons(QMessageBox::Ok);
+                report.exec();
+            }
+        } else {
             configs.removeLast();
+        }
     });
 
     QObject::connect(editButton, &QPushButton::clicked, &window, [&] {
