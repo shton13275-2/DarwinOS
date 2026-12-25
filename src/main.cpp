@@ -200,7 +200,7 @@ public:
                 else if (writable && !info.isWritable())
                     issues.append(label + QStringLiteral(": file is not writable"));
             };
-            const VmConfig current = config();
+            const VmConfig current = this->config();
             checkFile(QStringLiteral("OVMF code"), current.ovmfCodePath, false);
             checkFile(QStringLiteral("OVMF variables"), current.ovmfVarsPath, true);
             checkFile(QStringLiteral("OpenCore / Recovery"), current.openCoreDiskPath, false);
