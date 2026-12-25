@@ -26,6 +26,7 @@
 #include <QSaveFile>
 #include <QSpinBox>
 #include <QStringList>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -352,8 +353,10 @@ int main(int argc, char *argv[])
 
     QList<VmConfig> configs;
     QString loadError;
-    if (!ConfigStore::loadAll(&configs, &loadError) &&
-        !loadError.startsWith(QStringLiteral("No VM configuration"))) {
+    const bool loaded = ConfigStore::loadAll(&configs, &loadError);
+    const bool missingConfig = loadError.startsWith(QStringLiteral("No VM configuration"));
+    const bool offerFirstSetup = configs.isEmpty() && (loaded || missingConfig);
+    if (!loaded && !missingConfig) {
         QMessageBox::warning(&window, QStringLiteral("Configuration warning"), loadError);
     }
 
@@ -558,7 +561,7 @@ int main(int argc, char *argv[])
     // process startup cannot freeze the launcher.
     auto *hostWatcher = new QFutureWatcher<HostCapabilities>(&window);
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
-                     &window, [hostWatcher, hostStatus, exportHostButton, &backend] {
+                     &window, [hostWatcher, hostStatus, exportHostButton, addButton, offerFirstSetup, &window, &configs, &backend] {
         const HostCapabilities capabilities = hostWatcher->result();
         const QString accelerator = capabilities.canUseWHPX()
             ? QStringLiteral("whpx")
@@ -568,6 +571,18 @@ int main(int argc, char *argv[])
         hostStatus->setText(capabilities.summary());
         exportHostButton->setEnabled(true);
         hostWatcher->deleteLater();
+        if (offerFirstSetup && configs.isEmpty()) {
+            QTimer::singleShot(0, &window, [&window, &configs, addButton] {
+                if (!configs.isEmpty() || QApplication::activeModalWidget())
+                    return;
+                if (QMessageBox::question(&window, QStringLiteral("First-time setup"),
+                    QStringLiteral("No virtual machines are configured. Create your first VM now? "
+                                   "You can select existing boot files and prepare private storage in VM Settings. "
+                                   "You can also skip setup and use New VM later."),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes)
+                    addButton->click();
+            });
+        }
     });
     hostWatcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
 
