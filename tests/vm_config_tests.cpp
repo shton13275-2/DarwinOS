@@ -149,6 +149,18 @@ private slots:
         QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
     }
 
+    void qemuInstallationOutputLimit()
+    {
+        QByteArray output;
+        QemuInstallation::appendOutput(output, QByteArray("first"));
+        QCOMPARE(output, QByteArray("first"));
+        QemuInstallation::appendOutput(output, QByteArray(64 * 1024, 'x'));
+        QCOMPARE(output, QByteArray(64 * 1024, 'x'));
+        QemuInstallation::appendOutput(output, QByteArray("tail"));
+        QCOMPARE(output.size(), qsizetype(64 * 1024));
+        QVERIFY(output.endsWith("tail"));
+    }
+
     void qemuInstallationState()
     {
         QemuInstallation::State state;
