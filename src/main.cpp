@@ -428,7 +428,7 @@ int main(int argc, char *argv[])
         if (findQemuExecutable().isEmpty()) {
             const auto choice = QMessageBox::question(&window, QStringLiteral("QEMU not found"),
                 QStringLiteral("QEMU is required to start virtual machines. Open the official QEMU download page? "
-                               "After installation, restart DarwinOS. Choose No to configure a VM without QEMU."),
+                               "After installation, use Recheck host capabilities. Choose No to configure a VM without QEMU."),
                 QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Yes);
             if (choice == QMessageBox::Cancel)
                 return;
@@ -459,24 +459,33 @@ int main(int argc, char *argv[])
     layout->addWidget(subtitle);
     layout->addWidget(hostStatus);
 
+    QemuBackend backend;
     auto *recheckButton = new QPushButton(QStringLiteral("Recheck host capabilities"), central);
     recheckButton->setEnabled(false);
     layout->addWidget(recheckButton);
     QObject::connect(recheckButton, &QPushButton::clicked, &window,
-                     [&window, recheckButton, hostStatus, exportHostButton] {
+                     [&window, recheckButton, hostStatus, exportHostButton, &backend] {
         recheckButton->setEnabled(false);
         exportHostButton->setEnabled(false);
         hostStatus->setText(QStringLiteral("Checking host capabilities..."));
         auto *watcher = new QFutureWatcher<HostCapabilities>(&window);
         QObject::connect(watcher, &QFutureWatcher<HostCapabilities>::finished, &window,
-                         [watcher, recheckButton, hostStatus, exportHostButton, &window] {
+                         [watcher, recheckButton, hostStatus, exportHostButton, &window, &backend] {
             const auto capabilities = watcher->result();
             hostStatus->setText(capabilities.summary());
             exportHostButton->setEnabled(true);
             recheckButton->setEnabled(true);
             watcher->deleteLater();
+            const bool refreshed = backend.refreshExecutable(
+                capabilities.qemuAvailable ? capabilities.qemuExecutable : QString());
+            if (refreshed) {
+                backend.setAccelerator(capabilities.canUseWHPX() ? QStringLiteral("whpx")
+                    : (capabilities.canUseKVM() ? QStringLiteral("kvm") : QStringLiteral("tcg")));
+            }
             QMessageBox::information(&window, QStringLiteral("Host diagnostics"),
-                QStringLiteral("Diagnostics refreshed. Restart DarwinOS after installing or changing QEMU to refresh the runtime backend."));
+                !refreshed ? QStringLiteral("Diagnostics refreshed. Stop all VM sessions and recheck to update the runtime backend.")
+                : capabilities.qemuAvailable ? QStringLiteral("Diagnostics and runtime backend refreshed.")
+                : QStringLiteral("Diagnostics refreshed. QEMU is not available."));
         });
         watcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
     });
@@ -505,7 +514,6 @@ int main(int argc, char *argv[])
     runtimeButtons->addWidget(stopButton);
     layout->addLayout(runtimeButtons);
 
-    QemuBackend backend;
     VmLifecycleController lifecycle(&backend, &window);
 
     QList<VmConfig> configs;
