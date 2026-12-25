@@ -192,9 +192,11 @@ class AssetValidatorTests(unittest.TestCase):
     def test_platform_info_boolean_switch_is_valid(self):
         config = {
             "ACPI": {"Add": []},
+            "Booter": {},
+            "DeviceProperties": {},
             "Kernel": {"Add": []},
             "Misc": {"Boot": {}, "Debug": {}, "Entries": [], "Security": {}, "Tools": []},
-            "NVRAM": {"Add": {}, "Delete": {}, "LegacySchema": False},
+            "NVRAM": {"Add": {}, "Delete": {}, "LegacySchema": {}},
             "PlatformInfo": {"Generic": {}, "UpdateSMBIOS": True},
             "UEFI": {"Drivers": [], "Entries": [], "Protocols": {}, "Quirks": {}},
         }
