@@ -439,12 +439,14 @@ int main(int argc, char *argv[])
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
                 auto *installer = new QProcess(&window);
                 setupButton->setEnabled(false);
+                recheckButton->setEnabled(false);
                 installer->setProcessChannelMode(QProcess::ForwardedChannels);
                 QObject::connect(installer, &QProcess::errorOccurred, &window,
-                    [installer, setupButton, &window](QProcess::ProcessError error) {
+                    [installer, setupButton, recheckButton, &window](QProcess::ProcessError error) {
                         if (error != QProcess::FailedToStart)
                             return;
                         setupButton->setEnabled(true);
+                        recheckButton->setEnabled(true);
                         QMessageBox::warning(&window, QStringLiteral("Installation could not start"),
                             QStringLiteral("Open Setup assistant again to retry or use manual download."));
                         installer->deleteLater();
@@ -452,6 +454,7 @@ int main(int argc, char *argv[])
                 QObject::connect(installer, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
                     &window, [installer, setupButton, recheckButton, &window](int code, QProcess::ExitStatus status) {
                         setupButton->setEnabled(true);
+                        recheckButton->setEnabled(true);
                         installer->deleteLater();
                         if (status == QProcess::NormalExit && code == 0) {
                             recheckButton->setProperty("resumeSetupAfterInstall", true);
