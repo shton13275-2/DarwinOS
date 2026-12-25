@@ -23,6 +23,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QSaveFile>
 #include <QSpinBox>
 #include <QStringList>
 #include <QVBoxLayout>
@@ -319,6 +320,25 @@ int main(int argc, char *argv[])
     layout->addWidget(title);
     layout->addWidget(subtitle);
     layout->addWidget(hostStatus);
+    auto *exportHostButton = new QPushButton(QStringLiteral("Save host diagnostics..."), central);
+    exportHostButton->setEnabled(false);
+    layout->addWidget(exportHostButton);
+    QObject::connect(exportHostButton, &QPushButton::clicked, &window, [&window, hostStatus] {
+        const QString path = QFileDialog::getSaveFileName(
+            &window, QStringLiteral("Save host diagnostics"),
+            QStringLiteral("darwinos-host-diagnostics.txt"),
+            QStringLiteral("Text files (*.txt);;All files (*)"));
+        if (path.isEmpty())
+            return;
+        QSaveFile file(path);
+        const QByteArray data = hostStatus->text().toUtf8() + '\n';
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+            QMessageBox::warning(&window, QStringLiteral("Export failed"), file.errorString());
+            return;
+        }
+        QMessageBox::information(&window, QStringLiteral("Diagnostics saved"),
+                                 QStringLiteral("Review the report before sharing it; it may contain local paths."));
+    });
     layout->addWidget(vmList, 1);
     layout->addLayout(manageButtons);
     layout->addWidget(status);
@@ -546,6 +566,7 @@ int main(int argc, char *argv[])
                                         : QStringLiteral("tcg"));
         backend.setAccelerator(accelerator);
         hostStatus->setText(capabilities.summary());
+        exportHostButton->setEnabled(true);
         hostWatcher->deleteLater();
     });
     hostWatcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
