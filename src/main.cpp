@@ -419,9 +419,11 @@ int main(int argc, char *argv[])
     stopButton->setMinimumHeight(44);
 
     auto *manageButtons = new QHBoxLayout();
+    auto *recheckButton = new QPushButton(QStringLiteral("Recheck host capabilities"), central);
+    recheckButton->setEnabled(false);
     auto *setupButton = new QPushButton(QStringLiteral("Setup assistant"), central);
     manageButtons->addWidget(setupButton);
-    QObject::connect(setupButton, &QPushButton::clicked, &window, [&window, addButton, hostStatus, exportHostButton] {
+    QObject::connect(setupButton, &QPushButton::clicked, &window, [&window, addButton, hostStatus, exportHostButton, setupButton, recheckButton] {
         if (!exportHostButton->isEnabled()) {
             QMessageBox::information(&window, QStringLiteral("Setup assistant"),
                                      QStringLiteral("Host diagnostics are still running. Please try again when they finish."));
@@ -433,18 +435,40 @@ int main(int argc, char *argv[])
             if (!winget.isEmpty() && QMessageBox::question(&window, QStringLiteral("Install QEMU"),
                 QStringLiteral("Start QEMU installation using Windows Package Manager? "
                                "Review any installer and Windows permission prompts. "
-                               "After installation finishes, use Recheck host capabilities."),
+                               "After successful installation, host diagnostics will refresh automatically."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
-                if (QProcess::startDetached(winget, {QStringLiteral("install"),
+                auto *installer = new QProcess(&window);
+                setupButton->setEnabled(false);
+                installer->setProcessChannelMode(QProcess::ForwardedChannels);
+                QObject::connect(installer, &QProcess::errorOccurred, &window,
+                    [installer, setupButton, &window](QProcess::ProcessError error) {
+                        if (error != QProcess::FailedToStart)
+                            return;
+                        setupButton->setEnabled(true);
+                        QMessageBox::warning(&window, QStringLiteral("Installation could not start"),
+                            QStringLiteral("Open Setup assistant again to retry or use manual download."));
+                        installer->deleteLater();
+                    });
+                QObject::connect(installer, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                    &window, [installer, setupButton, recheckButton, &window](int code, QProcess::ExitStatus status) {
+                        setupButton->setEnabled(true);
+                        installer->deleteLater();
+                        if (status == QProcess::NormalExit && code == 0) {
+                            if (recheckButton->isEnabled())
+                                recheckButton->click();
+                            else
+                                QMessageBox::information(&window, QStringLiteral("Installation finished"),
+                                    QStringLiteral("Wait for the current diagnostics to finish, then recheck QEMU."));
+                        } else {
+                            QMessageBox::warning(&window, QStringLiteral("Installation not completed"),
+                                QStringLiteral("Windows Package Manager exited with code %1. Retry or use manual download.").arg(code));
+                        }
+                    });
+                installer->start(winget, {QStringLiteral("install"),
                     QStringLiteral("--id"), QStringLiteral("SoftwareFreedomConservancy.QEMU"),
                     QStringLiteral("--exact"), QStringLiteral("--source"), QStringLiteral("winget"),
-                    QStringLiteral("--interactive")})) {
-                    QMessageBox::information(&window, QStringLiteral("Installation requested"),
-                        QStringLiteral("Windows Package Manager was launched. Installation completion has not been verified."));
-                    return;
-                }
-                QMessageBox::warning(&window, QStringLiteral("Installation could not start"),
-                    QStringLiteral("Use the manual download option instead."));
+                    QStringLiteral("--interactive")});
+                return;
             }
             const auto choice = QMessageBox::question(&window, QStringLiteral("QEMU not found"),
                 QStringLiteral("QEMU is required to start virtual machines. Open the official QEMU download page? "
@@ -480,8 +504,6 @@ int main(int argc, char *argv[])
     layout->addWidget(hostStatus);
 
     QemuBackend backend;
-    auto *recheckButton = new QPushButton(QStringLiteral("Recheck host capabilities"), central);
-    recheckButton->setEnabled(false);
     layout->addWidget(recheckButton);
     QObject::connect(recheckButton, &QPushButton::clicked, &window,
                      [&window, recheckButton, hostStatus, exportHostButton, &backend] {
