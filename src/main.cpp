@@ -31,6 +31,7 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSaveFile>
+#include <QSettings>
 #include <QSpinBox>
 #include <QStringList>
 #include <QTimer>
@@ -520,7 +521,8 @@ int main(int argc, char *argv[])
     QString loadError;
     const bool loaded = ConfigStore::loadAll(&configs, &loadError);
     const bool missingConfig = loadError.startsWith(QStringLiteral("No VM configuration"));
-    const bool offerFirstSetup = configs.isEmpty() && (loaded || missingConfig);
+    const bool offerFirstSetup = configs.isEmpty() && (loaded || missingConfig) &&
+        !QSettings().value(QStringLiteral("setup/skipAutomaticPrompt"), false).toBool();
     if (!loaded && !missingConfig) {
         QMessageBox::warning(&window, QStringLiteral("Configuration warning"), loadError);
     }
@@ -764,12 +766,26 @@ int main(int argc, char *argv[])
             QTimer::singleShot(0, &window, [&window, &configs, setupButton] {
                 if (!configs.isEmpty() || QApplication::activeModalWidget())
                     return;
-                if (QMessageBox::question(&window, QStringLiteral("First-time setup"),
-                    QStringLiteral("No virtual machines are configured. Create your first VM now? "
-                                   "You can select existing boot files and prepare private storage in VM Settings. "
-                                   "You can also skip setup and use New VM later."),
-                    QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes)
+                QMessageBox prompt(&window);
+                prompt.setWindowTitle(QStringLiteral("First-time setup"));
+                prompt.setText(QStringLiteral("No virtual machines are configured. Create your first VM now?"));
+                prompt.setInformativeText(QStringLiteral("You can also open Setup assistant manually later."));
+                auto *startSetup = prompt.addButton(QStringLiteral("Start setup"), QMessageBox::AcceptRole);
+                auto *later = prompt.addButton(QStringLiteral("Ask next time"), QMessageBox::RejectRole);
+                auto *skip = prompt.addButton(QStringLiteral("Do not ask again"), QMessageBox::ActionRole);
+                prompt.setDefaultButton(startSetup);
+                prompt.setEscapeButton(later);
+                prompt.exec();
+                if (prompt.clickedButton() == startSetup)
                     setupButton->click();
+                else if (prompt.clickedButton() == skip) {
+                    QSettings settings;
+                    settings.setValue(QStringLiteral("setup/skipAutomaticPrompt"), true);
+                    settings.sync();
+                    if (settings.status() != QSettings::NoError)
+                        QMessageBox::warning(&window, QStringLiteral("Setup preference"),
+                            QStringLiteral("Could not save the setup preference."));
+                }
             });
         }
     });
