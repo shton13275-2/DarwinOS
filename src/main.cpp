@@ -4,15 +4,25 @@
 #include "vm_lifecycle_controller.h"
 #include "host_capabilities.h"
 #include "qemu_asset_provisioner.h"
+#include "qemu_executable_finder.h"
 
 #include <QApplication>
 #include <QDialog>
+#include <QDesktopServices>
+#include <QProcess>
+#include "qemu_installation.h"
+#include <memory>
+#include <QUrl>
 #include <QFutureWatcher>
 #include <QFormLayout>
 #include <QFont>
 #include <QFileDialog>
 #include <QDir>
 #include <QFileInfo>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
 #include <QPointer>
 #include <QStandardPaths>
 #include <QHBoxLayout>
@@ -20,10 +30,16 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
+#include <QCloseEvent>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QSaveFile>
+#include <QSettings>
+#include "setup_draft.h"
 #include <QSpinBox>
+#include <QStringList>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -31,10 +47,28 @@
 
 namespace
 {
+class SetupMainWindow final : public QMainWindow
+{
+public:
+    QemuInstallation::State installationState;
+protected:
+    void closeEvent(QCloseEvent *event) override
+    {
+        if (installationState.running()) {
+            event->ignore();
+            QMessageBox::information(this, QStringLiteral("Installation in progress"),
+                QStringLiteral("Wait for QEMU installation to finish before closing DarwinOS."));
+            return;
+        }
+        QMainWindow::closeEvent(event);
+    }
+};
+
 class VmSettingsDialog final : public QDialog
 {
 public:
-    explicit VmSettingsDialog(const VmConfig &config, QWidget *parent = nullptr)
+    explicit VmSettingsDialog(const VmConfig &config, QWidget *parent = nullptr,
+                              bool suggestPreparedAssets = false)
         : QDialog(parent), originalId(config.id)
     {
         setWindowTitle(QStringLiteral("VM Settings"));
@@ -94,8 +128,8 @@ public:
         addFilePicker(QStringLiteral("Per-VM OVMF variables"), config.ovmfVarsPath,
                       QStringLiteral("Firmware variables (*.fd *.bin);;All files (*)"),
                       &ovmfVarsEdit);
-        addFilePicker(QStringLiteral("OpenCore EFI disk (raw)"), config.openCoreDiskPath,
-                      QStringLiteral("Raw disk images (*.raw *.img);;All files (*)"),
+        addFilePicker(QStringLiteral("OpenCore + Recovery disk (raw/VHDX)"), config.openCoreDiskPath,
+                      QStringLiteral("EFI disk images (*.raw *.img *.vhdx);;All files (*)"),
                       &openCoreDiskEdit);
         addFilePicker(QStringLiteral("macOS system disk (qcow2)"), config.systemDiskPath,
                       QStringLiteral("QCOW2 images (*.qcow2);;All files (*)"),
@@ -103,6 +137,71 @@ public:
         addFilePicker(QStringLiteral("macOS installer ISO (optional)"), config.installerIsoPath,
                       QStringLiteral("ISO images (*.iso);;All files (*)"),
                       &installerIsoEdit);
+
+        auto *importButton = new QPushButton(QStringLiteral("Import prepared assets..."), this);
+        layout->addWidget(importButton);
+        connect(importButton, &QPushButton::clicked, this, [this] {
+            QString path;
+#ifdef Q_OS_WIN
+            const QString localRoot = qEnvironmentVariable("LOCALAPPDATA");
+            if (!localRoot.isEmpty()) {
+                const QString candidate = QDir(localRoot).filePath(
+                    QStringLiteral("DarwinOS/Assets/macOS26/darwinos-assets.json"));
+                if (QFileInfo(candidate).isFile() && QFileInfo(candidate).isReadable() &&
+                    QMessageBox::question(this, QStringLiteral("Prepared assets found"),
+                        QStringLiteral("Use the manifest found in the default setup directory?\\n%1").arg(candidate),
+                        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes)
+                    path = candidate;
+            }
+#endif
+            if (path.isEmpty())
+                path = QFileDialog::getOpenFileName(
+                    this, QStringLiteral("Select asset manifest"), QString(),
+                    QStringLiteral("Asset manifests (*.json);;All files (*)"));
+            if (path.isEmpty())
+                return;
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly) || file.size() > 1024 * 1024) {
+                QMessageBox::warning(this, QStringLiteral("Import failed"),
+                                     QStringLiteral("Cannot read manifest or file exceeds 1 MiB."));
+                return;
+            }
+            QByteArray data = file.readAll();
+            if (data.startsWith(QByteArray::fromHex("efbbbf")))
+                data.remove(0, 3);
+            QJsonParseError error;
+            const QJsonDocument doc = QJsonDocument::fromJson(data, &error);
+            const QJsonObject obj = doc.object();
+            if (error.error != QJsonParseError::NoError || !doc.isObject() ||
+                obj.value(QStringLiteral("schemaVersion")).toInt(-1) != 1) {
+                QMessageBox::warning(this, QStringLiteral("Import failed"),
+                                     QStringLiteral("Invalid or unsupported asset manifest."));
+                return;
+            }
+            const QString keys[] = {QStringLiteral("ovmfCode"), QStringLiteral("ovmfVars"),
+                                    QStringLiteral("openCoreDisk"), QStringLiteral("systemDisk")};
+            QLineEdit *edits[] = {ovmfCodeEdit, ovmfVarsEdit, openCoreDiskEdit, systemDiskEdit};
+            QStringList paths;
+            for (int i = 0; i < 4; ++i) {
+                const QString value = obj.value(keys[i]).toString().trimmed();
+                if (value.isEmpty() || !QDir::isAbsolutePath(value) ||
+                    !QFileInfo(value).isFile() || !QFileInfo(value).isReadable() ||
+                    QFileInfo(value).size() <= 0 ||
+                    ((i == 1 || i == 3) && !QFileInfo(value).isWritable())) {
+                    QMessageBox::warning(this, QStringLiteral("Import failed"),
+                        QStringLiteral("Missing or inaccessible asset: %1").arg(keys[i]));
+                    return;
+                }
+                paths.append(value);
+            }
+            if (QMessageBox::question(this, QStringLiteral("Import prepared assets"),
+                QStringLiteral("Replace the four boot file paths in this dialog? "
+                               "Use writable storage dedicated to this VM only. No files will be copied or modified."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+                return;
+            for (int i = 0; i < 4; ++i)
+                edits[i]->setText(paths.at(i));
+        });
 
         auto *prepareButton = new QPushButton(QStringLiteral("Prepare storage"), this);
         auto *prepareHint = new QLabel(
@@ -119,7 +218,20 @@ public:
             if (templatePath.isEmpty())
                 return;
 
-            QString qemuImg = QStandardPaths::findExecutable(QStringLiteral("qemu-img"));
+            QString qemuImg;
+            const QString qemu = findQemuExecutable();
+            if (!qemu.isEmpty()) {
+#ifdef Q_OS_WIN
+                const QString toolName = QStringLiteral("qemu-img.exe");
+#else
+                const QString toolName = QStringLiteral("qemu-img");
+#endif
+                const QFileInfo sibling(QFileInfo(qemu).dir().filePath(toolName));
+                if (sibling.isFile() && sibling.isExecutable())
+                    qemuImg = sibling.absoluteFilePath();
+            }
+            if (qemuImg.isEmpty())
+                qemuImg = QStandardPaths::findExecutable(QStringLiteral("qemu-img"));
             if (qemuImg.isEmpty()) {
                 qemuImg = QFileDialog::getOpenFileName(
                     this, QStringLiteral("Select qemu-img executable"),
@@ -178,6 +290,40 @@ public:
 
         layout->addLayout(form);
 
+        auto *checkButton = new QPushButton(QStringLiteral("Check boot files"), this);
+        layout->addWidget(checkButton);
+        connect(checkButton, &QPushButton::clicked, this, [this] {
+            QStringList issues;
+            const auto checkFile = [&issues](const QString &label, const QString &path,
+                                             bool writable, bool optional = false) {
+                if (path.isEmpty()) {
+                    if (!optional)
+                        issues.append(label + QStringLiteral(": not selected"));
+                    return;
+                }
+                const QFileInfo info(path);
+                if (!info.isFile() || !info.isReadable())
+                    issues.append(label + QStringLiteral(": missing or unreadable file"));
+                else if (info.size() <= 0)
+                    issues.append(label + QStringLiteral(": file is empty"));
+                else if (writable && !info.isWritable())
+                    issues.append(label + QStringLiteral(": file is not writable"));
+            };
+            const VmConfig current = this->config();
+            checkFile(QStringLiteral("OVMF code"), current.ovmfCodePath, false);
+            checkFile(QStringLiteral("OVMF variables"), current.ovmfVarsPath, true);
+            checkFile(QStringLiteral("OpenCore / Recovery"), current.openCoreDiskPath, false);
+            checkFile(QStringLiteral("System disk"), current.systemDiskPath, true);
+            checkFile(QStringLiteral("Installer ISO"), current.installerIsoPath, false, true);
+            if (issues.isEmpty())
+                QMessageBox::information(this, QStringLiteral("Boot file check"),
+                    QStringLiteral("All selected boot files passed basic file-access checks. "
+                                   "Image contents and guest boot compatibility are not verified."));
+            else
+                QMessageBox::warning(this, QStringLiteral("Boot file check"),
+                    issues.join(QStringLiteral("\n")));
+        });
+
         auto *saveButton = new QPushButton(QStringLiteral("Save"), this);
         auto *cancelButton = new QPushButton(QStringLiteral("Cancel"), this);
         auto *buttons = new QHBoxLayout();
@@ -188,6 +334,21 @@ public:
 
         connect(saveButton, &QPushButton::clicked, this, [this] { accept(); });
         connect(cancelButton, &QPushButton::clicked, this, [this] { reject(); });
+#ifdef Q_OS_WIN
+        if (suggestPreparedAssets && config.ovmfCodePath.isEmpty() &&
+            config.ovmfVarsPath.isEmpty() && config.openCoreDiskPath.isEmpty() &&
+            config.systemDiskPath.isEmpty()) {
+            const QString root = qEnvironmentVariable("LOCALAPPDATA");
+            if (!root.isEmpty()) {
+                const QFileInfo manifest(QDir(root).filePath(
+                    QStringLiteral("DarwinOS/Assets/macOS26/darwinos-assets.json")));
+                if (manifest.isFile() && manifest.isReadable())
+                    QTimer::singleShot(0, importButton, [importButton] { importButton->click(); });
+            }
+        }
+#else
+        Q_UNUSED(suggestPreparedAssets);
+#endif
     }
 
     VmConfig config() const
@@ -242,7 +403,7 @@ int main(int argc, char *argv[])
     QApplication::setApplicationName(QStringLiteral("DarwinOS Lite"));
     QApplication::setOrganizationName(QStringLiteral("DarwinOS"));
 
-    QMainWindow window;
+    SetupMainWindow window;
     window.setWindowTitle(QStringLiteral("DarwinOS Lite"));
     window.resize(760, 560);
 
@@ -267,6 +428,8 @@ int main(int argc, char *argv[])
     status->setObjectName(QStringLiteral("statusLabel"));
     status->setWordWrap(true);
 
+    auto *exportHostButton = new QPushButton(QStringLiteral("Save host diagnostics..."), central);
+    exportHostButton->setEnabled(false);
     auto *addButton = new QPushButton(QStringLiteral("New VM"), central);
     auto *editButton = new QPushButton(QStringLiteral("Edit"), central);
     auto *deleteButton = new QPushButton(QStringLiteral("Delete"), central);
@@ -276,6 +439,95 @@ int main(int argc, char *argv[])
     stopButton->setMinimumHeight(44);
 
     auto *manageButtons = new QHBoxLayout();
+    auto *recheckButton = new QPushButton(QStringLiteral("Recheck host capabilities"), central);
+    recheckButton->setEnabled(false);
+    auto *installationState = &window.installationState;
+    auto *setupButton = new QPushButton(QStringLiteral("Setup assistant"), central);
+    manageButtons->addWidget(setupButton);
+    QObject::connect(setupButton, &QPushButton::clicked, &window, [&window, addButton, hostStatus, exportHostButton, setupButton, recheckButton, installationState] {
+        if (installationState->running()) return;
+        if (!exportHostButton->isEnabled()) {
+            QMessageBox::information(&window, QStringLiteral("Setup assistant"),
+                                     QStringLiteral("Host diagnostics are still running. Please try again when they finish."));
+            return;
+        }
+#ifdef Q_OS_WIN
+        if (findQemuExecutable().isEmpty()) {
+            const QString winget = QStandardPaths::findExecutable(QStringLiteral("winget.exe"));
+            if (!winget.isEmpty() && QMessageBox::question(&window, QStringLiteral("Install QEMU"),
+                QStringLiteral("Start QEMU installation using Windows Package Manager? "
+                               "Review any installer and Windows permission prompts. "
+                               "After successful installation, host diagnostics will refresh automatically."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                if (!installationState->begin()) return;
+                auto *installer = new QProcess(&window);
+                setupButton->setEnabled(false);
+                recheckButton->setEnabled(false);
+                setupButton->setText(QStringLiteral("Installing QEMU..."));
+                installer->setProcessChannelMode(QProcess::MergedChannels);
+                const auto output = std::make_shared<QByteArray>();
+                const auto drainOutput = [installer, output] {
+                    QemuInstallation::appendOutput(*output, installer->readAll());
+                };
+                QObject::connect(installer, &QProcess::readyRead, installer, drainOutput);
+                QObject::connect(installer, &QProcess::errorOccurred, &window,
+                    [installer, setupButton, recheckButton, installationState, &window](QProcess::ProcessError error) {
+                        if (error != QProcess::FailedToStart || !installationState->finish())
+                            return;
+                        setupButton->setText(QStringLiteral("Setup assistant"));
+                        setupButton->setEnabled(true);
+                        recheckButton->setEnabled(true);
+                        QMessageBox::warning(&window, QStringLiteral("Installation could not start"),
+                            QStringLiteral("%1\nOpen Setup assistant again to retry or use manual download.").arg(installer->errorString()));
+                        installer->deleteLater();
+                    });
+                QObject::connect(installer, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                    &window, [installer, setupButton, recheckButton, installationState, output, drainOutput, &window](int code, QProcess::ExitStatus status) {
+                        drainOutput();
+                        if (!installationState->finish()) return;
+                        setupButton->setEnabled(true);
+                        recheckButton->setEnabled(true);
+                        installer->deleteLater();
+                        if (QemuInstallation::succeeded(code, status)) {
+                            recheckButton->setProperty("resumeSetupAfterInstall", true);
+                            if (recheckButton->isEnabled())
+                                recheckButton->click();
+                        } else {
+                            QMessageBox failure(QMessageBox::Warning, QStringLiteral("Installation not completed"),
+                                QStringLiteral("Windows Package Manager exited with code %1. Retry or use manual download.").arg(code),
+                                QMessageBox::Ok, &window);
+                            failure.setTextFormat(Qt::PlainText);
+                            failure.setDetailedText(QString::fromUtf8(*output));
+                            failure.exec();
+                        }
+                    });
+                installer->start(winget, QemuInstallation::arguments());
+                return;
+            }
+            const auto choice = QMessageBox::question(&window, QStringLiteral("QEMU not found"),
+                QStringLiteral("QEMU is required to start virtual machines. Open the official QEMU download page? "
+                               "After installation, use Recheck host capabilities. Choose No to configure a VM without QEMU."),
+                QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Yes);
+            if (choice == QMessageBox::Cancel)
+                return;
+            if (choice == QMessageBox::Yes) {
+                if (!QDesktopServices::openUrl(QUrl(QStringLiteral("https://www.qemu.org/download/"))))
+                    QMessageBox::warning(&window, QStringLiteral("Cannot open browser"),
+                                         QStringLiteral("Visit https://www.qemu.org/download/ manually."));
+                return;
+            }
+        }
+#endif
+        QMessageBox prompt(&window);
+        prompt.setWindowTitle(QStringLiteral("Setup assistant"));
+        prompt.setTextFormat(Qt::PlainText);
+        prompt.setText(QStringLiteral("Review host diagnostics before creating a VM."));
+        prompt.setDetailedText(hostStatus->text());
+        prompt.setInformativeText(QStringLiteral("Next, select your boot files and use Prepare storage to create private VM storage. Existing files are not overwritten."));
+        prompt.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
+        if (prompt.exec() == QMessageBox::Ok)
+            addButton->click();
+    });
     manageButtons->addWidget(addButton);
     manageButtons->addWidget(editButton);
     manageButtons->addWidget(deleteButton);
@@ -284,6 +536,61 @@ int main(int argc, char *argv[])
     layout->addWidget(title);
     layout->addWidget(subtitle);
     layout->addWidget(hostStatus);
+
+    QemuBackend backend;
+    layout->addWidget(recheckButton);
+    QObject::connect(recheckButton, &QPushButton::clicked, &window,
+                     [&window, recheckButton, hostStatus, exportHostButton, setupButton, &backend] {
+        recheckButton->setEnabled(false);
+        exportHostButton->setEnabled(false);
+        hostStatus->setText(QStringLiteral("Checking host capabilities..."));
+        auto *watcher = new QFutureWatcher<HostCapabilities>(&window);
+        QObject::connect(watcher, &QFutureWatcher<HostCapabilities>::finished, &window,
+                         [watcher, recheckButton, hostStatus, exportHostButton, setupButton, &window, &backend] {
+            const auto capabilities = watcher->result();
+            hostStatus->setText(capabilities.summary());
+            exportHostButton->setEnabled(true);
+            recheckButton->setEnabled(true);
+            watcher->deleteLater();
+            const bool refreshed = backend.refreshExecutable(
+                capabilities.qemuAvailable ? capabilities.qemuExecutable : QString());
+            if (refreshed) {
+                backend.setAccelerator(capabilities.canUseWHPX() ? QStringLiteral("whpx")
+                    : (capabilities.canUseKVM() ? QStringLiteral("kvm") : QStringLiteral("tcg")));
+            }
+            const bool resumeSetup = recheckButton->property("resumeSetupAfterInstall").toBool();
+            recheckButton->setProperty("resumeSetupAfterInstall", false);
+            if (resumeSetup && refreshed && capabilities.qemuAvailable) {
+                if (QMessageBox::question(&window, QStringLiteral("QEMU ready"),
+                    QStringLiteral("QEMU was detected and the runtime backend was updated. Continue VM setup?"),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes)
+                    QTimer::singleShot(0, setupButton, [setupButton] { setupButton->click(); });
+                return;
+            }
+            QMessageBox::information(&window, QStringLiteral("Host diagnostics"),
+                !refreshed ? QStringLiteral("Diagnostics refreshed. Stop all VM sessions and recheck to update the runtime backend.")
+                : capabilities.qemuAvailable ? QStringLiteral("Diagnostics and runtime backend refreshed.")
+                : QStringLiteral("Diagnostics refreshed. QEMU is not available."));
+        });
+        watcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
+    });
+    layout->addWidget(exportHostButton);
+    QObject::connect(exportHostButton, &QPushButton::clicked, &window, [&window, hostStatus] {
+        const QString path = QFileDialog::getSaveFileName(
+            &window, QStringLiteral("Save host diagnostics"),
+            QStringLiteral("darwinos-host-diagnostics.txt"),
+            QStringLiteral("Text files (*.txt);;All files (*)"));
+        if (path.isEmpty())
+            return;
+        QSaveFile file(path);
+        const QByteArray data = hostStatus->text().toUtf8() + '\n';
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+            QMessageBox::warning(&window, QStringLiteral("Export failed"), file.errorString());
+            return;
+        }
+        QMessageBox::information(&window, QStringLiteral("Diagnostics saved"),
+                                 QStringLiteral("Review the report before sharing it; it may contain local paths."));
+    });
     layout->addWidget(vmList, 1);
     layout->addLayout(manageButtons);
     layout->addWidget(status);
@@ -292,13 +599,15 @@ int main(int argc, char *argv[])
     runtimeButtons->addWidget(stopButton);
     layout->addLayout(runtimeButtons);
 
-    QemuBackend backend;
     VmLifecycleController lifecycle(&backend, &window);
 
     QList<VmConfig> configs;
     QString loadError;
-    if (!ConfigStore::loadAll(&configs, &loadError) &&
-        !loadError.startsWith(QStringLiteral("No VM configuration"))) {
+    const bool loaded = ConfigStore::loadAll(&configs, &loadError);
+    const bool missingConfig = loadError.startsWith(QStringLiteral("No VM configuration"));
+    const bool offerFirstSetup = configs.isEmpty() && (loaded || missingConfig) &&
+        !QSettings().value(QStringLiteral("setup/skipAutomaticPrompt"), false).toBool();
+    if (!loaded && !missingConfig) {
         QMessageBox::warning(&window, QStringLiteral("Configuration warning"), loadError);
     }
 
@@ -371,20 +680,84 @@ int main(int argc, char *argv[])
     QObject::connect(addButton, &QPushButton::clicked, &window, [&] {
         VmConfig fresh;
         fresh.name = QStringLiteral("New VM");
-        VmSettingsDialog dialog(fresh, &window);
-        if (dialog.exec() != QDialog::Accepted)
+        const bool firstSetup = configs.isEmpty();
+        QSettings draft;
+        if (firstSetup && SetupDraft::exists(draft)) {
+            QMessageBox resume(&window);
+            resume.setWindowTitle(QStringLiteral("Resume setup"));
+            resume.setText(QStringLiteral("A saved VM setup draft is available."));
+            auto *restore = resume.addButton(QStringLiteral("Restore draft"), QMessageBox::AcceptRole);
+            auto *discard = resume.addButton(QStringLiteral("Discard draft"), QMessageBox::DestructiveRole);
+            auto *cancel = resume.addButton(QMessageBox::Cancel);
+            resume.setDefaultButton(restore);
+            resume.setEscapeButton(cancel);
+            resume.exec();
+            if (resume.clickedButton() == discard) {
+                if (QMessageBox::question(&window, QStringLiteral("Discard setup draft"),
+                    QStringLiteral("Delete the saved settings? Existing disk and boot files will not be deleted."),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+                    return;
+                if (!SetupDraft::clear(draft)) {
+                    QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("Could not delete the setup draft."));
+                    return;
+                }
+            } else if (resume.clickedButton() != restore) {
+                return;
+            }
+            if (resume.clickedButton() == restore) {
+                if (!SetupDraft::restore(draft, fresh)) {
+                    QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("Invalid saved draft. Discard it to start again."));
+                    return;
+                }
+            }
+        }
+        VmSettingsDialog dialog(fresh, &window, firstSetup);
+        if (dialog.exec() != QDialog::Accepted) {
+            if (firstSetup && QMessageBox::question(&window, QStringLiteral("Save setup draft"),
+                QStringLiteral("Save the current VM settings for the next setup attempt?"),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
+                const VmConfig pending = dialog.config();
+                if (!SetupDraft::save(draft, pending))
+                    QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("Could not save the setup draft."));
+            }
             return;
+        }
         const VmConfig candidate = dialog.config();
         QString error;
         if (!candidate.isValid(&error)) {
             QMessageBox::warning(&window, QStringLiteral("Invalid settings"), error);
             return;
         }
+        const bool firstVm = configs.isEmpty();
         configs.append(candidate);
-        if (persist())
+        if (persist()) {
             refresh();
-        else
+            if (firstVm) {
+                if (!SetupDraft::clear(draft))
+                    QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("VM saved, but the setup draft could not be deleted."));
+                const QemuBootAssets assets{candidate.ovmfCodePath, candidate.ovmfVarsPath,
+                    candidate.openCoreDiskPath, candidate.systemDiskPath, candidate.installerIsoPath};
+                QString assetReason;
+                const bool assetsReady = assets.isConfigured() && assets.isValid(&assetReason);
+                if (!assets.isConfigured())
+                    assetReason = QStringLiteral("Boot files have not been configured.");
+                QString backendReason;
+                const bool backendReady = backend.isAvailable(&backendReason);
+                QMessageBox report(&window);
+                report.setWindowTitle(QStringLiteral("Setup summary"));
+                report.setTextFormat(Qt::PlainText);
+                report.setIcon(assetsReady && backendReady ? QMessageBox::Information : QMessageBox::Warning);
+                report.setText(QStringLiteral("VM configuration saved: %1").arg(candidate.name));
+                report.setInformativeText(
+                    QStringLiteral("QEMU: %1\nBoot files: %2\n\nGuest startup has not been tested.")
+                        .arg(backendReady ? QStringLiteral("Available") : backendReason,
+                             assetsReady ? QStringLiteral("Validation passed") : assetReason));
+                report.setStandardButtons(QMessageBox::Ok);
+                report.exec();
+            }
+        } else {
             configs.removeLast();
+        }
     });
 
     QObject::connect(editButton, &QPushButton::clicked, &window, [&] {
@@ -503,15 +876,43 @@ int main(int argc, char *argv[])
     // process startup cannot freeze the launcher.
     auto *hostWatcher = new QFutureWatcher<HostCapabilities>(&window);
     QObject::connect(hostWatcher, &QFutureWatcher<HostCapabilities>::finished,
-                     &window, [hostWatcher, hostStatus, &backend] {
+                     &window, [hostWatcher, hostStatus, exportHostButton, recheckButton, setupButton, offerFirstSetup, &window, &configs, &backend] {
         const HostCapabilities capabilities = hostWatcher->result();
-        const bool whpxReady = capabilities.isWindows &&
-            capabilities.qemuWHPXSupported &&
-            capabilities.whpxFeatureState == WHPXFeatureState::Enabled;
-        backend.setAccelerator(whpxReady ? QStringLiteral("whpx")
-                                         : QStringLiteral("tcg"));
+        const QString accelerator = capabilities.canUseWHPX()
+            ? QStringLiteral("whpx")
+            : (capabilities.canUseKVM() ? QStringLiteral("kvm")
+                                        : QStringLiteral("tcg"));
+        backend.setAccelerator(accelerator);
         hostStatus->setText(capabilities.summary());
+        exportHostButton->setEnabled(true);
+        recheckButton->setEnabled(true);
         hostWatcher->deleteLater();
+        if (offerFirstSetup && configs.isEmpty()) {
+            QTimer::singleShot(0, &window, [&window, &configs, setupButton] {
+                if (!configs.isEmpty() || QApplication::activeModalWidget())
+                    return;
+                QMessageBox prompt(&window);
+                prompt.setWindowTitle(QStringLiteral("First-time setup"));
+                prompt.setText(QStringLiteral("No virtual machines are configured. Create your first VM now?"));
+                prompt.setInformativeText(QStringLiteral("You can also open Setup assistant manually later."));
+                auto *startSetup = prompt.addButton(QStringLiteral("Start setup"), QMessageBox::AcceptRole);
+                auto *later = prompt.addButton(QStringLiteral("Ask next time"), QMessageBox::RejectRole);
+                auto *skip = prompt.addButton(QStringLiteral("Do not ask again"), QMessageBox::ActionRole);
+                prompt.setDefaultButton(startSetup);
+                prompt.setEscapeButton(later);
+                prompt.exec();
+                if (prompt.clickedButton() == startSetup)
+                    setupButton->click();
+                else if (prompt.clickedButton() == skip) {
+                    QSettings settings;
+                    settings.setValue(QStringLiteral("setup/skipAutomaticPrompt"), true);
+                    settings.sync();
+                    if (settings.status() != QSettings::NoError)
+                        QMessageBox::warning(&window, QStringLiteral("Setup preference"),
+                            QStringLiteral("Could not save the setup preference."));
+                }
+            });
+        }
     });
     hostWatcher->setFuture(QtConcurrent::run(&HostCapabilities::detect));
 

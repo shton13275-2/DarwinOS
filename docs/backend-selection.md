@@ -2,7 +2,7 @@
 
 ## Decision status
 
-**Guest OS: macOS. Host target: Windows 11 on x86-64.** The project treats the licensing question as resolved; it is not an implementation gate and will not be reopened in routine engineering work. The actual VM host hardware and Windows edition still need to be confirmed before enabling a real backend. Do not report VM execution as supported until a real-host boot test succeeds.
+**Initial guest target: macOS 26 Tahoe. Host target: Windows 11 on x86-64.** macOS 27+ is deferred until the macOS 26 installer and first boot have been validated. The project treats the licensing question as resolved; it is not an implementation gate and will not be reopened in routine engineering work. The actual VM host hardware and Windows edition still need to be confirmed before selecting the final acceleration profile. The QEMU process/QMP backend and boot-media argument generation are implemented, but do not report macOS execution as supported until a real-host guest boot test succeeds.
 
 ## Findings
 
@@ -41,7 +41,7 @@ Keep `VirtualizationBackend` independent of the selected hypervisor. A future QE
 7. Never claim a guest is stopped until the backend has verified the QEMU process is no longer active.
 8. Keep backend logs bounded and redact secrets or sensitive paths where appropriate.
 
-The process-level implementation is tracked in [qemu-runtime.md](qemu-runtime.md). Boot-media and actual guest-boot support remain future work.
+The current process-level runtime, OVMF/OpenCore/system-disk wiring, installer ISO attachment, guided storage preparation, USB input, display, and user-mode networking are tracked in [qemu-runtime.md](qemu-runtime.md). These are implementation capabilities, not proof of a successful macOS boot.
 
 ## Required implementation gates
 
@@ -55,4 +55,12 @@ The process-level implementation is tracked in [qemu-runtime.md](qemu-runtime.md
 
 ## Current recommendation
 
-Do not implement a hypervisor from scratch. Preserve the backend abstraction and use QEMU as the first backend candidate for the Windows target. The immediate engineering work is host capability detection, QEMU discovery, and WHPX feature diagnostics. Only after those checks are reliable should the project add QEMU process management and attempt a real macOS guest boot.
+Do not implement a hypervisor from scratch. Preserve the backend abstraction and use QEMU as the first backend candidate for the Windows target. The immediate engineering work is now host-specific validation: record the installed QEMU version and actual CPU/Windows edition, validate the provisional `Haswell-noTSX` named CPU profile under WHPX, then verify the supplied OpenCore/VirtualSMC environment reaches its picker and boots the macOS 26 installer. Keep macOS 27+ deferred until macOS 26 has completed installation and first boot.
+
+## Standalone DarwinOS host direction
+
+The Windows-hosted QEMU/WHPX backend is the first development stage, not the final product architecture. The long-term target is a directly UEFI-bootable DarwinOS host that does not require Windows and runs the macOS guest as a VM.
+
+A separate provisional architecture decision is documented in [standalone-architecture.md](standalone-architecture.md). The current recommendation is a minimal Debian 13 amd64 host with QEMU/KVM for the first standalone prototype. KVM is the Linux acceleration path; WHPX remains Windows-only. This recommendation is provisional until the image, KVM, host devices, and UI are tested on the target PC.
+
+Keep the shared VM configuration, lifecycle controller, QMP handling, and portable validation separate from host-specific WHPX/DISM/Windows process code and Linux KVM/systemd/device code. Do not assume that the existing Windows QEMU arguments can be reused unchanged on Linux.

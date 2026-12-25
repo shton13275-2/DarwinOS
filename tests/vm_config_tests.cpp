@@ -1,5 +1,7 @@
 #include "config_store.h"
 #include "vm_config.h"
+#include "setup_draft.h"
+#include "qemu_installation.h"
 #include "virtualization_backend.h"
 #include "runtime_state.h"
 #include "vm_lifecycle_controller.h"
@@ -101,6 +103,275 @@ private slots:
         QFile::remove(RuntimeStateStore::filePath());
     }
 
+    void hostCpuCapabilitiesAppearInDiagnosticSummary()
+    {
+        HostCapabilities capabilities;
+        capabilities.operatingSystem = QStringLiteral("Windows 11");
+        capabilities.isWindows = true;
+        capabilities.architecture = QStringLiteral("x86_64");
+        capabilities.cpuModel = QStringLiteral("Intel(R) Core(TM) i5");
+        capabilities.cpuFeatureProbeAvailable = true;
+        capabilities.cpuSse42 = true;
+        capabilities.cpuAvx = true;
+        capabilities.cpuAvx2 = false;
+        capabilities.qemuAvailable = true;
+        capabilities.qemuVersion = QStringLiteral("QEMU test build");
+        capabilities.qemuCpuHelp = QStringLiteral(
+            "Available CPUs:\n x86 486\n x86 Haswell\n x86 Skylake-Client");
+
+        const QString summary = capabilities.summary();
+        QVERIFY(summary.contains(QStringLiteral("\nCPU model:")));
+        QVERIFY(!summary.contains(QStringLiteral("\\nCPU model:")));
+        QVERIFY(summary.contains(QStringLiteral("Intel(R) Core(TM) i5")));
+        QVERIFY(summary.contains(QStringLiteral("SSE4.2=available")));
+        QVERIFY(summary.contains(QStringLiteral("AVX=available")));
+        QVERIFY(summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
+        QVERIFY(summary.contains(QStringLiteral("QEMU CPU model list (first 12 lines):")));
+        QVERIFY(summary.contains(QStringLiteral("x86 Haswell")));
+    }
+
+    void hostCpuCapabilitiesReportUnknownWhenProbeIsUnavailable()
+    {
+        HostCapabilities capabilities;
+        capabilities.operatingSystem = QStringLiteral("Windows on ARM");
+        capabilities.isWindows = true;
+        capabilities.architecture = QStringLiteral("arm64");
+        capabilities.cpuModel = QStringLiteral("unavailable");
+        capabilities.cpuFeatureProbeAvailable = false;
+        capabilities.cpuSse42 = false;
+        capabilities.cpuAvx = false;
+        capabilities.cpuAvx2 = false;
+
+        const QString summary = capabilities.summary();
+        QVERIFY(summary.contains(QStringLiteral("Windows-visible CPU features: unknown")));
+        QVERIFY(!summary.contains(QStringLiteral("SSE4.2=not exposed to Windows")));
+        QVERIFY(!summary.contains(QStringLiteral("AVX=not exposed to Windows")));
+        QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
+    }
+
+    void qemuInstallationProcessCompletion()
+    {
+        for (const int expectedCode : {0, 7}) {
+            QProcess process;
+            process.setProcessChannelMode(QProcess::MergedChannels);
+            QemuInstallation::State state;
+            QByteArray output;
+            bool completed = false;
+            bool success = false;
+            int actualCode = -1;
+            QObject::connect(&process, &QProcess::readyRead, &process, [&] {
+                QemuInstallation::appendOutput(output, process.readAll());
+            });
+            QObject::connect(&process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                &process, [&](int code, QProcess::ExitStatus status) {
+                    QemuInstallation::appendOutput(output, process.readAll());
+                    actualCode = code;
+                    success = QemuInstallation::succeeded(code, status);
+                    completed = state.finish();
+                });
+            QVERIFY(state.begin());
+            process.start(QCoreApplication::applicationFilePath(),
+                {QStringLiteral("--installer-test-fixture"), QString::number(expectedCode)});
+            QTRY_VERIFY_WITH_TIMEOUT(completed, 10000);
+            QCOMPARE(actualCode, expectedCode);
+            QCOMPARE(success, expectedCode == 0);
+            QVERIFY(!state.running());
+            QVERIFY(output.contains("fixture stdout"));
+            QVERIFY(output.contains("fixture stderr"));
+        }
+    }
+
+    void qemuInstallationProcessFailureAndRetry()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QemuInstallation::State state;
+        QProcess process;
+        QSignalSpy errors(&process, &QProcess::errorOccurred);
+        int recovered = 0;
+        QObject::connect(&process, &QProcess::errorOccurred, &process,
+            [&](QProcess::ProcessError error) {
+                if (error == QProcess::FailedToStart && state.finish())
+                    ++recovered;
+            });
+        for (int attempt = 1; attempt <= 2; ++attempt) {
+            QVERIFY(state.begin());
+            QVERIFY(!state.begin());
+            process.start(dir.filePath(QStringLiteral("nonexistent-installer.exe")), QStringList{});
+            QTRY_COMPARE_WITH_TIMEOUT(recovered, attempt, 5000);
+            QCOMPARE(errors.size(), attempt);
+            QVERIFY(!state.running());
+            QCOMPARE(process.state(), QProcess::NotRunning);
+        }
+    }
+
+    void qemuInstallationOutputLimit()
+    {
+        QByteArray output;
+        QemuInstallation::appendOutput(output, QByteArray("first"));
+        QCOMPARE(output, QByteArray("first"));
+        QemuInstallation::appendOutput(output, QByteArray(64 * 1024, 'x'));
+        QCOMPARE(output, QByteArray(64 * 1024, 'x'));
+        QemuInstallation::appendOutput(output, QByteArray("tail"));
+        QCOMPARE(output.size(), qsizetype(64 * 1024));
+        QVERIFY(output.endsWith("tail"));
+    }
+
+    void qemuInstallationState()
+    {
+        QemuInstallation::State state;
+        QVERIFY(!state.running());
+        QVERIFY(!state.finish());
+        QVERIFY(state.begin());
+        QVERIFY(state.running());
+        QVERIFY(!state.begin());
+        QVERIFY(state.finish());
+        QVERIFY(!state.running());
+        QVERIFY(!state.finish());
+        QVERIFY(state.begin());
+        QVERIFY(state.finish());
+    }
+
+    void qemuInstallationPolicy()
+    {
+        const QStringList expected{QStringLiteral("install"), QStringLiteral("--id"),
+            QStringLiteral("SoftwareFreedomConservancy.QEMU"), QStringLiteral("--exact"),
+            QStringLiteral("--source"), QStringLiteral("winget"), QStringLiteral("--interactive")};
+        QCOMPARE(QemuInstallation::arguments(), expected);
+        QVERIFY(QemuInstallation::succeeded(0, QProcess::NormalExit));
+        QVERIFY(!QemuInstallation::succeeded(1, QProcess::NormalExit));
+        QVERIFY(!QemuInstallation::succeeded(-1, QProcess::NormalExit));
+        QVERIFY(!QemuInstallation::succeeded(0, QProcess::CrashExit));
+        QVERIFY(!QemuInstallation::succeeded(1, QProcess::CrashExit));
+    }
+
+    void setupDraftRoundTrip()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("draft.ini"));
+        VmConfig original;
+        original.name = QStringLiteral("Draft VM");
+        original.cpuCores = 4;
+        original.memoryMiB = 4096;
+        original.diskGiB = 128;
+        original.ovmfCodePath = QStringLiteral("code.fd");
+        original.ovmfVarsPath = QStringLiteral("vars.fd");
+        original.openCoreDiskPath = QStringLiteral("boot.img");
+        original.systemDiskPath = QStringLiteral("system.qcow2");
+        original.installerIsoPath = QStringLiteral("installer.iso");
+        {
+            QSettings settings(path, QSettings::IniFormat);
+            QVERIFY(!SetupDraft::exists(settings));
+            QVERIFY(SetupDraft::save(settings, original));
+        }
+        QSettings settings(path, QSettings::IniFormat);
+        VmConfig restored;
+        QVERIFY(SetupDraft::restore(settings, restored));
+        QCOMPARE(restored.id, original.id);
+        QCOMPARE(restored.name, original.name);
+        QCOMPARE(restored.cpuCores, original.cpuCores);
+        QCOMPARE(restored.memoryMiB, original.memoryMiB);
+        QCOMPARE(restored.diskGiB, original.diskGiB);
+        QCOMPARE(restored.ovmfCodePath, original.ovmfCodePath);
+        QCOMPARE(restored.ovmfVarsPath, original.ovmfVarsPath);
+        QCOMPARE(restored.openCoreDiskPath, original.openCoreDiskPath);
+        QCOMPARE(restored.systemDiskPath, original.systemDiskPath);
+        QCOMPARE(restored.installerIsoPath, original.installerIsoPath);
+        QVERIFY(SetupDraft::clear(settings));
+        QVERIFY(!SetupDraft::exists(settings));
+        QVERIFY(!SetupDraft::restore(settings, restored));
+    }
+
+    void setupDraftRejectsInvalidId()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings settings(dir.filePath(QStringLiteral("draft.ini")), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("setup/draft/present"), true);
+        settings.setValue(QStringLiteral("setup/draft/id"), QStringLiteral("invalid"));
+        VmConfig target;
+        const QString originalId = target.id;
+        QVERIFY(!SetupDraft::restore(settings, target));
+        QCOMPARE(target.id, originalId);
+    }
+
+    void setupDraftOverwriteAndDiscardPreserveAssets()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings settings(dir.filePath(QStringLiteral("draft.ini")), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("setup/skipAutomaticPrompt"), true);
+        VmConfig original;
+        original.systemDiskPath = dir.filePath(QStringLiteral("system.qcow2"));
+        QFile disk(original.systemDiskPath);
+        QVERIFY(disk.open(QIODevice::WriteOnly));
+        QCOMPARE(disk.write("fixture"), qint64(7));
+        disk.close();
+        QVERIFY(SetupDraft::save(settings, original));
+        original.name = QStringLiteral("Updated draft");
+        original.cpuCores = 8;
+        QVERIFY(SetupDraft::save(settings, original));
+        VmConfig restored;
+        QVERIFY(SetupDraft::restore(settings, restored));
+        QCOMPARE(restored.name, original.name);
+        QCOMPARE(restored.cpuCores, original.cpuCores);
+        QCOMPARE(restored.systemDiskPath, original.systemDiskPath);
+        QVERIFY(SetupDraft::clear(settings));
+        QVERIFY(SetupDraft::clear(settings));
+        QVERIFY(!SetupDraft::exists(settings));
+        QVERIFY(settings.value(QStringLiteral("setup/skipAutomaticPrompt")).toBool());
+        QVERIFY(disk.open(QIODevice::ReadOnly));
+        QCOMPARE(disk.readAll(), QByteArray("fixture"));
+    }
+
+    void qemuBackendRefreshesIdleExecutable()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString missing = directory.filePath(QStringLiteral("missing-qemu"));
+        const QString present = directory.filePath(QStringLiteral("qemu-fixture"));
+        QFile fixture(present);
+        QVERIFY(fixture.open(QIODevice::WriteOnly));
+        QCOMPARE(fixture.write("fixture"), qint64(7));
+        fixture.close();
+
+        QemuBackend backend(missing);
+        QString reason;
+        QVERIFY(!backend.isAvailable(&reason));
+        QVERIFY(!reason.isEmpty());
+        QVERIFY(backend.refreshExecutable(present));
+        QVERIFY(backend.isAvailable(&reason));
+        QVERIFY(reason.isEmpty());
+        QVERIFY(backend.refreshExecutable(QString()));
+        QVERIFY(!backend.isAvailable(&reason));
+        QVERIFY(!reason.isEmpty());
+        QVERIFY(backend.refreshExecutable(missing));
+        QVERIFY(!backend.isAvailable());
+    }
+
+    void qemuBackendAcceptsOnlyPlatformAccelerators()
+    {
+        QemuBackend backend(QStringLiteral("unused"));
+
+#ifdef Q_OS_WIN
+        backend.setAccelerator(QStringLiteral("kvm"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+        backend.setAccelerator(QStringLiteral("whpx"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (WHPX)"));
+#elif defined(Q_OS_LINUX)
+        backend.setAccelerator(QStringLiteral("whpx"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+        backend.setAccelerator(QStringLiteral("kvm"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (KVM)"));
+#else
+        backend.setAccelerator(QStringLiteral("kvm"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+        backend.setAccelerator(QStringLiteral("tcg"));
+        QCOMPARE(backend.displayName(), QStringLiteral("QEMU (TCG)"));
+#endif
+    }
+
     void qemuArgumentsArePassedAsSeparateValues()
     {
         const VmConfig config;
@@ -111,12 +382,38 @@ private slots:
         QVERIFY(accelIndex >= 0);
         QCOMPARE(args.at(nameIndex + 1), config.name);
         QCOMPARE(args.at(accelIndex + 1), QStringLiteral("whpx"));
+        const int cpuIndex = args.indexOf(QStringLiteral("-cpu"));
+        QVERIFY(cpuIndex >= 0);
+        QCOMPARE(args.at(cpuIndex + 1), QStringLiteral("Haswell-noTSX"));
+        const int smpIndex = args.indexOf(QStringLiteral("-smp"));
+        QVERIFY(smpIndex >= 0);
+        QCOMPARE(args.at(smpIndex + 1),
+                 QStringLiteral("cpus=6,sockets=1,cores=6,threads=1"));
         QVERIFY(args.contains(QStringLiteral("-qmp")));
         QVERIFY(args.contains(QStringLiteral("stdio")));
         QVERIFY(args.contains(QStringLiteral("-display")));
         QCOMPARE(args.at(args.indexOf(QStringLiteral("-display")) + 1), QStringLiteral("none"));
         QVERIFY(!args.contains(QStringLiteral("-netdev")));
         QVERIFY(!args.contains(QStringLiteral("e1000-82545em,netdev=net0")));
+    }
+
+    void qemuExitDiagnosticsIncludeExitStatusAndStandardError()
+    {
+        const QString normal = QemuBackend::formatProcessExitDiagnostic(
+            1, QProcess::NormalExit, QStringLiteral("Could not open OVMF_CODE.fd"));
+        QVERIFY(normal.contains(QStringLiteral("exit code 1")));
+        QVERIFY(normal.contains(QStringLiteral("normal exit")));
+        QVERIFY(normal.contains(QStringLiteral("Could not open OVMF_CODE.fd")));
+
+        const QString crash = QemuBackend::formatProcessExitDiagnostic(
+            0, QProcess::CrashExit, QStringLiteral("WHPX: failed to initialize"));
+        QVERIFY(crash.contains(QStringLiteral("crash")));
+        QVERIFY(crash.contains(QStringLiteral("WHPX: failed to initialize")));
+
+        const QString withoutDetails = QemuBackend::formatProcessExitDiagnostic(
+            2, QProcess::NormalExit, QString());
+        QVERIFY(withoutDetails.contains(QStringLiteral("exit code 2")));
+        QVERIFY(!withoutDetails.contains(QStringLiteral("QEMU stderr:")));
     }
 
     void qemuBootAssetsAreAddedToArguments()
@@ -146,12 +443,35 @@ private slots:
         QCOMPARE(args.at(nicIndex + 1), QStringLiteral("e1000-82545em,netdev=net0"));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=0,readonly=on,file=C:/VM/OVMF_CODE.fd")));
         QVERIFY(args.contains(QStringLiteral("if=pflash,format=raw,unit=1,file=C:/VM/OVMF_VARS.fd")));
-        QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,file=C:/VM/OpenCore.raw")));
+        QVERIFY(args.contains(QStringLiteral("if=none,id=opencore,format=raw,readonly=on,file=C:/VM/OpenCore.raw")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=system,format=qcow2,file=C:/VM/macOS.qcow2")));
         QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.2,drive=opencore,bootindex=1")));
         QVERIFY(args.contains(QStringLiteral("if=none,id=installer,media=cdrom,readonly=on,format=raw,file=C:/VM/Install macOS.iso")));
         QVERIFY(args.contains(QStringLiteral("ide-cd,bus=ide.1,drive=installer,bootindex=2")));
         QVERIFY(args.contains(QStringLiteral("ide-hd,bus=ide.3,drive=system,bootindex=3")));
+    }
+
+    void qemuVhdxRecoveryDiskUsesVhdxFormat()
+    {
+        VmConfig config;
+        QemuBootAssets assets;
+        assets.ovmfCode = QStringLiteral("C:/VM/OVMF_CODE.fd");
+        assets.ovmfVars = QStringLiteral("C:/VM/OVMF_VARS.fd");
+        assets.openCoreDisk = QStringLiteral("C:/VM/OpenCore-Recovery.vhdx");
+        assets.systemDisk = QStringLiteral("C:/VM/macOS.qcow2");
+
+        const QStringList args =
+            QemuBackend::buildArguments(config, QStringLiteral("tcg"), assets);
+        QVERIFY(args.contains(QStringLiteral(
+            "if=none,id=opencore,format=vhdx,readonly=on,file=C:/VM/OpenCore-Recovery.vhdx")));
+        QVERIFY(args.contains(QStringLiteral(
+            "ide-hd,bus=ide.2,drive=opencore,bootindex=1")));
+        QVERIFY(args.contains(QStringLiteral(
+            "ide-hd,bus=ide.3,drive=system,bootindex=2")));
+        QVERIFY(!args.contains(QStringLiteral("id=installer")));
+        QVERIFY(args.contains(QStringLiteral("-boot")));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-boot")) + 1),
+                 QStringLiteral("menu=on"));
     }
 
     void qemuInstallerIsoIsOptionalAndValidatedWhenProvided()
@@ -189,6 +509,14 @@ private slots:
         QVERIFY(!assets.isValid(&reason));
         QVERIFY(reason.contains(QStringLiteral("Installer ISO")));
 
+        assets.installerIso = makeFile(QStringLiteral("empty-installer.iso"));
+        QFile emptyIso(assets.installerIso);
+        QVERIFY(emptyIso.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        emptyIso.close();
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("Installer ISO")));
+        QVERIFY(reason.contains(QStringLiteral("empty or unreadable")));
+
         QemuBootAssets incomplete;
         incomplete.installerIso = makeFile(QStringLiteral("standalone-installer.iso"));
         QVERIFY(!incomplete.isValid(&reason));
@@ -205,6 +533,38 @@ private slots:
         QString reason;
         QVERIFY(!assets.isValid(&reason));
         QVERIFY(reason.contains(QStringLiteral("OVMF code")));
+    }
+
+    void qemuBootAssetsRejectEmptyFiles()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto createFile = [&directory](const QString &name, const QByteArray &data) {
+            const QString path = directory.filePath(name);
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly))
+                return QString();
+            if (!data.isEmpty())
+                file.write(data);
+            file.close();
+            return path;
+        };
+
+        QemuBootAssets assets;
+        assets.ovmfCode = createFile(QStringLiteral("OVMF_CODE.fd"), QByteArray());
+        assets.ovmfVars = createFile(QStringLiteral("OVMF_VARS.fd"), QByteArray("vars"));
+        assets.openCoreDisk = createFile(QStringLiteral("OpenCore.raw"), QByteArray("efi"));
+        assets.systemDisk = createFile(QStringLiteral("system.qcow2"), QByteArray("qcow"));
+        QVERIFY(!assets.ovmfCode.isEmpty());
+        QString reason;
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("empty or unreadable")));
+
+        assets.ovmfCode = createFile(QStringLiteral("OVMF_CODE_valid.fd"), QByteArray("firmware"));
+        assets.systemDisk = createFile(QStringLiteral("system-empty.qcow2"), QByteArray());
+        QVERIFY(!assets.isValid(&reason));
+        QVERIFY(reason.contains(QStringLiteral("system disk")));
+        QVERIFY(reason.contains(QStringLiteral("empty or unreadable")));
     }
 
     void firmwareVariablesAreCopiedPerVmWithoutOverwriting()
@@ -284,6 +644,7 @@ private slots:
         QVERIFY2(config.isValid(&error), qPrintable(error));
         QCOMPARE(config.schemaVersion, 1);
         QCOMPARE(config.name, QStringLiteral("macOS VM"));
+        QCOMPARE(config.cpuCores, 6);
         QVERIFY(!config.id.isEmpty());
     }
 
@@ -700,6 +1061,82 @@ private slots:
         QCOMPARE(parseWHPXFeatureState(QString()), WHPXFeatureState::Unknown);
     }
 
+    void whpxSelectionRequiresEveryHostCapability()
+    {
+        HostCapabilities host;
+        host.isWindows = true;
+        host.qemuAvailable = true;
+        host.qemuWHPXSupported = true;
+        host.virtualizationAvailableToWindows = true;
+        host.whpxFeatureState = WHPXFeatureState::Enabled;
+        QVERIFY(host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Unknown;
+        QVERIFY(host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Disabled;
+        QVERIFY(!host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Enabled;
+
+        host.virtualizationAvailableToWindows = false;
+        QVERIFY(!host.canUseWHPX());
+        // An active Windows hypervisor can own VMX, making the firmware
+        // feature probe false even though virtualization is already active.
+        host.windowsHypervisorPresent = true;
+        QVERIFY(host.canUseWHPX());
+        host.windowsHypervisorPresent = false;
+        host.virtualizationAvailableToWindows = true;
+        host.whpxFeatureState = WHPXFeatureState::Disabled;
+        QVERIFY(!host.canUseWHPX());
+        host.whpxFeatureState = WHPXFeatureState::Enabled;
+        host.qemuWHPXSupported = false;
+        QVERIFY(!host.canUseWHPX());
+        host.qemuWHPXSupported = true;
+        host.qemuAvailable = false;
+        QVERIFY(!host.canUseWHPX());
+        host.qemuAvailable = true;
+        host.isWindows = false;
+        QVERIFY(!host.canUseWHPX());
+    }
+
+    void kvmSelectionRequiresQemuSupportAndAccessibleDevice()
+    {
+        HostCapabilities host;
+        host.isLinux = true;
+        host.qemuAvailable = true;
+        host.qemuKvmSupported = true;
+        host.kvmDeviceAvailable = true;
+        QVERIFY(host.canUseKVM());
+
+        host.kvmDeviceAvailable = false;
+        QVERIFY(!host.canUseKVM());
+        host.kvmDeviceAvailable = true;
+        host.qemuKvmSupported = false;
+        QVERIFY(!host.canUseKVM());
+        host.qemuKvmSupported = true;
+        host.qemuAvailable = false;
+        QVERIFY(!host.canUseKVM());
+        host.qemuAvailable = true;
+        host.isLinux = false;
+        QVERIFY(!host.canUseKVM());
+    }
+
+    void hostCapabilitySummaryReportsKvmSignals()
+    {
+        HostCapabilities host;
+        host.operatingSystem = QStringLiteral("Debian GNU/Linux");
+        host.architecture = QStringLiteral("x86_64");
+        host.isLinux = true;
+        host.kvmDeviceAvailable = true;
+        host.qemuAvailable = true;
+        host.qemuVersion = QStringLiteral("QEMU emulator version 10.2.0");
+        host.qemuKvmSupported = true;
+
+        const QString summary = host.summary();
+        QVERIFY(summary.contains(QStringLiteral("KVM device (/dev/kvm): accessible")));
+        QVERIFY(summary.contains(QStringLiteral("KVM support in QEMU build: yes")));
+        QVERIFY(!summary.contains(QStringLiteral("WHPX Windows optional feature")));
+        QVERIFY(!summary.contains(QStringLiteral("Windows-visible CPU features")));
+    }
+
     void hostCapabilitySummaryReportsIndependentWHPXSignals()
     {
         HostCapabilities host;
@@ -714,7 +1151,8 @@ private slots:
         host.qemuWHPXSupported = false;
 
         const QString summary = host.summary();
-        QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows: yes")));
+        QVERIFY(summary.contains(QStringLiteral("CPU virtualization available to Windows: yes (firmware enabled or hypervisor active)")));
+        QVERIFY(summary.contains(QStringLiteral("Windows hypervisor present: no")));
         QVERIFY(summary.contains(QStringLiteral("WHPX Windows optional feature: enabled")));
         QVERIFY(summary.contains(QStringLiteral("WHPX support in QEMU build: not detected")));
         QVERIFY(summary.contains(QStringLiteral("QEMU emulator version 9.2.0")));
@@ -724,6 +1162,14 @@ private slots:
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    const QStringList args = app.arguments();
+    if (args.size() == 3 && args.at(1) == QStringLiteral("--installer-test-fixture")) {
+        std::fprintf(stdout, "fixture stdout\n");
+        std::fprintf(stderr, "fixture stderr\n");
+        std::fflush(stdout);
+        std::fflush(stderr);
+        return args.at(2).toInt();
+    }
     VmConfigTests tests;
     const int result = QTest::qExec(&tests, argc, argv);
     std::fprintf(stderr, "[QTTEST-EXIT] %d\\n", result);

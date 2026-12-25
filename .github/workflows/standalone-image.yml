@@ -1,0 +1,43 @@
+name: Standalone Host Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - 'scripts/build-standalone-image.sh'
+      - 'docs/standalone-image.md'
+      - '.github/workflows/standalone-image.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwinos-standalone-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debian-host-image:
+    name: Build Debian 13 UEFI host prototype
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and validate hybrid ISO in a privileged Debian container
+        shell: bash
+        run: |
+          docker run --privileged --rm \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            debian:trixie \
+            bash scripts/build-standalone-image.sh
+
+      - name: Upload standalone host image and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarwinOS-Host-Prototype-amd64
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
