@@ -30,6 +30,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
+#include <QCloseEvent>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -46,6 +47,23 @@
 
 namespace
 {
+class SetupMainWindow final : public QMainWindow
+{
+public:
+    QemuInstallation::State installationState;
+protected:
+    void closeEvent(QCloseEvent *event) override
+    {
+        if (installationState.running()) {
+            event->ignore();
+            QMessageBox::information(this, QStringLiteral("Installation in progress"),
+                QStringLiteral("Wait for QEMU installation to finish before closing DarwinOS."));
+            return;
+        }
+        QMainWindow::closeEvent(event);
+    }
+};
+
 class VmSettingsDialog final : public QDialog
 {
 public:
@@ -385,7 +403,7 @@ int main(int argc, char *argv[])
     QApplication::setApplicationName(QStringLiteral("DarwinOS Lite"));
     QApplication::setOrganizationName(QStringLiteral("DarwinOS"));
 
-    QMainWindow window;
+    SetupMainWindow window;
     window.setWindowTitle(QStringLiteral("DarwinOS Lite"));
     window.resize(760, 560);
 
@@ -423,7 +441,7 @@ int main(int argc, char *argv[])
     auto *manageButtons = new QHBoxLayout();
     auto *recheckButton = new QPushButton(QStringLiteral("Recheck host capabilities"), central);
     recheckButton->setEnabled(false);
-    const auto installationState = std::make_shared<QemuInstallation::State>();
+    auto *installationState = &window.installationState;
     auto *setupButton = new QPushButton(QStringLiteral("Setup assistant"), central);
     manageButtons->addWidget(setupButton);
     QObject::connect(setupButton, &QPushButton::clicked, &window, [&window, addButton, hostStatus, exportHostButton, setupButton, recheckButton, installationState] {
@@ -449,10 +467,7 @@ int main(int argc, char *argv[])
                 installer->setProcessChannelMode(QProcess::MergedChannels);
                 const auto output = std::make_shared<QByteArray>();
                 const auto drainOutput = [installer, output] {
-                    output->append(installer->readAll());
-                    constexpr qsizetype limit = 64 * 1024;
-                    if (output->size() > limit)
-                        output->remove(0, output->size() - limit);
+                    QemuInstallation::appendOutput(*output, installer->readAll());
                 };
                 QObject::connect(installer, &QProcess::readyRead, installer, drainOutput);
                 QObject::connect(installer, &QProcess::errorOccurred, &window,
