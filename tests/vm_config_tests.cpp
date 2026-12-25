@@ -1,5 +1,6 @@
 #include "config_store.h"
 #include "vm_config.h"
+#include "setup_draft.h"
 #include "virtualization_backend.h"
 #include "runtime_state.h"
 #include "vm_lifecycle_controller.h"
@@ -145,6 +146,44 @@ private slots:
         QVERIFY(!summary.contains(QStringLiteral("SSE4.2=not exposed to Windows")));
         QVERIFY(!summary.contains(QStringLiteral("AVX=not exposed to Windows")));
         QVERIFY(!summary.contains(QStringLiteral("AVX2=not exposed to Windows")));
+    }
+
+    void setupDraftRoundTrip()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("draft.ini"));
+        VmConfig original;
+        original.name = QStringLiteral("Draft VM");
+        original.cpuCores = 4;
+        original.memoryMiB = 4096;
+        original.diskGiB = 128;
+        original.ovmfCodePath = QStringLiteral("code.fd");
+        original.ovmfVarsPath = QStringLiteral("vars.fd");
+        original.openCoreDiskPath = QStringLiteral("boot.img");
+        original.systemDiskPath = QStringLiteral("system.qcow2");
+        original.installerIsoPath = QStringLiteral("installer.iso");
+        {
+            QSettings settings(path, QSettings::IniFormat);
+            QVERIFY(!SetupDraft::exists(settings));
+            QVERIFY(SetupDraft::save(settings, original));
+        }
+        QSettings settings(path, QSettings::IniFormat);
+        VmConfig restored;
+        QVERIFY(SetupDraft::restore(settings, restored));
+        QCOMPARE(restored.id, original.id);
+        QCOMPARE(restored.name, original.name);
+        QCOMPARE(restored.cpuCores, original.cpuCores);
+        QCOMPARE(restored.memoryMiB, original.memoryMiB);
+        QCOMPARE(restored.diskGiB, original.diskGiB);
+        QCOMPARE(restored.ovmfCodePath, original.ovmfCodePath);
+        QCOMPARE(restored.ovmfVarsPath, original.ovmfVarsPath);
+        QCOMPARE(restored.openCoreDiskPath, original.openCoreDiskPath);
+        QCOMPARE(restored.systemDiskPath, original.systemDiskPath);
+        QCOMPARE(restored.installerIsoPath, original.installerIsoPath);
+        QVERIFY(SetupDraft::clear(settings));
+        QVERIFY(!SetupDraft::exists(settings));
+        QVERIFY(!SetupDraft::restore(settings, restored));
     }
 
     void qemuBackendRefreshesIdleExecutable()
