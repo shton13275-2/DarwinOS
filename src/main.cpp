@@ -13,6 +13,10 @@
 #include <QFileDialog>
 #include <QDir>
 #include <QFileInfo>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
 #include <QPointer>
 #include <QStandardPaths>
 #include <QHBoxLayout>
@@ -106,6 +110,57 @@ public:
         addFilePicker(QStringLiteral("macOS installer ISO (optional)"), config.installerIsoPath,
                       QStringLiteral("ISO images (*.iso);;All files (*)"),
                       &installerIsoEdit);
+
+        auto *importButton = new QPushButton(QStringLiteral("Import prepared assets..."), this);
+        layout->addWidget(importButton);
+        connect(importButton, &QPushButton::clicked, this, [this] {
+            const QString path = QFileDialog::getOpenFileName(
+                this, QStringLiteral("Select asset manifest"), QString(),
+                QStringLiteral("Asset manifests (*.json);;All files (*)"));
+            if (path.isEmpty())
+                return;
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly) || file.size() > 1024 * 1024) {
+                QMessageBox::warning(this, QStringLiteral("Import failed"),
+                                     QStringLiteral("Cannot read manifest or file exceeds 1 MiB."));
+                return;
+            }
+            QByteArray data = file.readAll();
+            if (data.startsWith(QByteArray::fromHex("efbbbf")))
+                data.remove(0, 3);
+            QJsonParseError error;
+            const QJsonDocument doc = QJsonDocument::fromJson(data, &error);
+            const QJsonObject obj = doc.object();
+            if (error.error != QJsonParseError::NoError || !doc.isObject() ||
+                obj.value(QStringLiteral("schemaVersion")).toInt(-1) != 1) {
+                QMessageBox::warning(this, QStringLiteral("Import failed"),
+                                     QStringLiteral("Invalid or unsupported asset manifest."));
+                return;
+            }
+            const QString keys[] = {QStringLiteral("ovmfCode"), QStringLiteral("ovmfVars"),
+                                    QStringLiteral("openCoreDisk"), QStringLiteral("systemDisk")};
+            QLineEdit *edits[] = {ovmfCodeEdit, ovmfVarsEdit, openCoreDiskEdit, systemDiskEdit};
+            QStringList paths;
+            for (int i = 0; i < 4; ++i) {
+                const QString value = obj.value(keys[i]).toString().trimmed();
+                if (value.isEmpty() || !QDir::isAbsolutePath(value) ||
+                    !QFileInfo(value).isFile() || !QFileInfo(value).isReadable() ||
+                    QFileInfo(value).size() <= 0 ||
+                    ((i == 1 || i == 3) && !QFileInfo(value).isWritable())) {
+                    QMessageBox::warning(this, QStringLiteral("Import failed"),
+                        QStringLiteral("Missing or inaccessible asset: %1").arg(keys[i]));
+                    return;
+                }
+                paths.append(value);
+            }
+            if (QMessageBox::question(this, QStringLiteral("Import prepared assets"),
+                QStringLiteral("Replace the four boot file paths in this dialog? "
+                               "Use writable storage dedicated to this VM only. No files will be copied or modified."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+                return;
+            for (int i = 0; i < 4; ++i)
+                edits[i]->setText(paths.at(i));
+        });
 
         auto *prepareButton = new QPushButton(QStringLiteral("Prepare storage"), this);
         auto *prepareHint = new QLabel(
