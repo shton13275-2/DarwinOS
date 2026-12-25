@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QStringList>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -177,6 +178,38 @@ public:
         });
 
         layout->addLayout(form);
+
+        auto *checkButton = new QPushButton(QStringLiteral("Check boot files"), this);
+        layout->addWidget(checkButton);
+        connect(checkButton, &QPushButton::clicked, this, [this] {
+            QStringList issues;
+            const auto checkFile = [&issues](const QString &label, const QString &path,
+                                             bool writable, bool optional = false) {
+                if (path.isEmpty()) {
+                    if (!optional)
+                        issues.append(label + QStringLiteral(": not selected"));
+                    return;
+                }
+                const QFileInfo info(path);
+                if (!info.isFile() || !info.isReadable())
+                    issues.append(label + QStringLiteral(": missing or unreadable file"));
+                else if (writable && !info.isWritable())
+                    issues.append(label + QStringLiteral(": file is not writable"));
+            };
+            const VmConfig current = config();
+            checkFile(QStringLiteral("OVMF code"), current.ovmfCodePath, false);
+            checkFile(QStringLiteral("OVMF variables"), current.ovmfVarsPath, true);
+            checkFile(QStringLiteral("OpenCore / Recovery"), current.openCoreDiskPath, false);
+            checkFile(QStringLiteral("System disk"), current.systemDiskPath, true);
+            checkFile(QStringLiteral("Installer ISO"), current.installerIsoPath, false, true);
+            if (issues.isEmpty())
+                QMessageBox::information(this, QStringLiteral("Boot file check"),
+                    QStringLiteral("All selected boot files passed basic file-access checks. "
+                                   "Image contents and guest boot compatibility are not verified."));
+            else
+                QMessageBox::warning(this, QStringLiteral("Boot file check"),
+                    issues.join(QStringLiteral("\n")));
+        });
 
         auto *saveButton = new QPushButton(QStringLiteral("Save"), this);
         auto *cancelButton = new QPushButton(QStringLiteral("Cancel"), this);
