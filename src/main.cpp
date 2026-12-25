@@ -32,6 +32,7 @@
 #include <QSignalBlocker>
 #include <QSaveFile>
 #include <QSettings>
+#include "setup_draft.h"
 #include <QSpinBox>
 #include <QStringList>
 #include <QTimer>
@@ -598,8 +599,7 @@ int main(int argc, char *argv[])
         fresh.name = QStringLiteral("New VM");
         const bool firstSetup = configs.isEmpty();
         QSettings draft;
-        const QString prefix = QStringLiteral("setup/draft/");
-        if (firstSetup && draft.value(prefix + QStringLiteral("present"), false).toBool()) {
+        if (firstSetup && SetupDraft::exists(draft)) {
             QMessageBox resume(&window);
             resume.setWindowTitle(QStringLiteral("Resume setup"));
             resume.setText(QStringLiteral("A saved VM setup draft is available."));
@@ -614,9 +614,7 @@ int main(int argc, char *argv[])
                     QStringLiteral("Delete the saved settings? Existing disk and boot files will not be deleted."),
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
                     return;
-                draft.remove(QStringLiteral("setup/draft"));
-                draft.sync();
-                if (draft.status() != QSettings::NoError) {
+                if (!SetupDraft::clear(draft)) {
                     QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("Could not delete the setup draft."));
                     return;
                 }
@@ -624,18 +622,10 @@ int main(int argc, char *argv[])
                 return;
             }
             if (resume.clickedButton() == restore) {
-                const QUuid savedId(draft.value(prefix + QStringLiteral("id")).toString());
-                if (!savedId.isNull())
-                    fresh.id = savedId.toString(QUuid::WithoutBraces);
-                fresh.name = draft.value(prefix + QStringLiteral("name"), fresh.name).toString();
-                fresh.cpuCores = draft.value(prefix + QStringLiteral("cpuCores"), fresh.cpuCores).toInt();
-                fresh.memoryMiB = draft.value(prefix + QStringLiteral("memoryMiB"), fresh.memoryMiB).toInt();
-                fresh.diskGiB = draft.value(prefix + QStringLiteral("diskGiB"), fresh.diskGiB).toInt();
-                fresh.ovmfCodePath = draft.value(prefix + QStringLiteral("ovmfCodePath"), fresh.ovmfCodePath).toString();
-                fresh.ovmfVarsPath = draft.value(prefix + QStringLiteral("ovmfVarsPath"), fresh.ovmfVarsPath).toString();
-                fresh.openCoreDiskPath = draft.value(prefix + QStringLiteral("openCoreDiskPath"), fresh.openCoreDiskPath).toString();
-                fresh.systemDiskPath = draft.value(prefix + QStringLiteral("systemDiskPath"), fresh.systemDiskPath).toString();
-                fresh.installerIsoPath = draft.value(prefix + QStringLiteral("installerIsoPath"), fresh.installerIsoPath).toString();
+                if (!SetupDraft::restore(draft, fresh)) {
+                    QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("Invalid saved draft. Discard it to start again."));
+                    return;
+                }
             }
         }
         VmSettingsDialog dialog(fresh, &window, firstSetup);
@@ -644,19 +634,7 @@ int main(int argc, char *argv[])
                 QStringLiteral("Save the current VM settings for the next setup attempt?"),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
                 const VmConfig pending = dialog.config();
-                draft.setValue(prefix + QStringLiteral("id"), pending.id);
-                draft.setValue(prefix + QStringLiteral("name"), pending.name);
-                draft.setValue(prefix + QStringLiteral("cpuCores"), pending.cpuCores);
-                draft.setValue(prefix + QStringLiteral("memoryMiB"), pending.memoryMiB);
-                draft.setValue(prefix + QStringLiteral("diskGiB"), pending.diskGiB);
-                draft.setValue(prefix + QStringLiteral("ovmfCodePath"), pending.ovmfCodePath);
-                draft.setValue(prefix + QStringLiteral("ovmfVarsPath"), pending.ovmfVarsPath);
-                draft.setValue(prefix + QStringLiteral("openCoreDiskPath"), pending.openCoreDiskPath);
-                draft.setValue(prefix + QStringLiteral("systemDiskPath"), pending.systemDiskPath);
-                draft.setValue(prefix + QStringLiteral("installerIsoPath"), pending.installerIsoPath);
-                draft.setValue(prefix + QStringLiteral("present"), true);
-                draft.sync();
-                if (draft.status() != QSettings::NoError)
+                if (!SetupDraft::save(draft, pending))
                     QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("Could not save the setup draft."));
             }
             return;
@@ -672,8 +650,8 @@ int main(int argc, char *argv[])
         if (persist()) {
             refresh();
             if (firstVm) {
-                draft.remove(QStringLiteral("setup/draft"));
-                draft.sync();
+                if (!SetupDraft::clear(draft))
+                    QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("VM saved, but the setup draft could not be deleted."));
                 const QemuBootAssets assets{candidate.ovmfCodePath, candidate.ovmfVarsPath,
                     candidate.openCoreDiskPath, candidate.systemDiskPath, candidate.installerIsoPath};
                 QString assetReason;
