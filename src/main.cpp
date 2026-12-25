@@ -114,9 +114,23 @@ public:
         auto *importButton = new QPushButton(QStringLiteral("Import prepared assets..."), this);
         layout->addWidget(importButton);
         connect(importButton, &QPushButton::clicked, this, [this] {
-            const QString path = QFileDialog::getOpenFileName(
-                this, QStringLiteral("Select asset manifest"), QString(),
-                QStringLiteral("Asset manifests (*.json);;All files (*)"));
+            QString path;
+#ifdef Q_OS_WIN
+            const QString localRoot = qEnvironmentVariable("LOCALAPPDATA");
+            if (!localRoot.isEmpty()) {
+                const QString candidate = QDir(localRoot).filePath(
+                    QStringLiteral("DarwinOS/Assets/macOS26/darwinos-assets.json"));
+                if (QFileInfo(candidate).isFile() && QFileInfo(candidate).isReadable() &&
+                    QMessageBox::question(this, QStringLiteral("Prepared assets found"),
+                        QStringLiteral("Use the manifest found in the default setup directory?\\n%1").arg(candidate),
+                        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes)
+                    path = candidate;
+            }
+#endif
+            if (path.isEmpty())
+                path = QFileDialog::getOpenFileName(
+                    this, QStringLiteral("Select asset manifest"), QString(),
+                    QStringLiteral("Asset manifests (*.json);;All files (*)"));
             if (path.isEmpty())
                 return;
             QFile file(path);
