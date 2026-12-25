@@ -600,9 +600,30 @@ int main(int argc, char *argv[])
         QSettings draft;
         const QString prefix = QStringLiteral("setup/draft/");
         if (firstSetup && draft.value(prefix + QStringLiteral("present"), false).toBool()) {
-            if (QMessageBox::question(&window, QStringLiteral("Resume setup"),
-                QStringLiteral("Restore the previously saved VM setup draft?"),
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
+            QMessageBox resume(&window);
+            resume.setWindowTitle(QStringLiteral("Resume setup"));
+            resume.setText(QStringLiteral("A saved VM setup draft is available."));
+            auto *restore = resume.addButton(QStringLiteral("Restore draft"), QMessageBox::AcceptRole);
+            auto *discard = resume.addButton(QStringLiteral("Discard draft"), QMessageBox::DestructiveRole);
+            auto *cancel = resume.addButton(QMessageBox::Cancel);
+            resume.setDefaultButton(restore);
+            resume.setEscapeButton(cancel);
+            resume.exec();
+            if (resume.clickedButton() == discard) {
+                if (QMessageBox::question(&window, QStringLiteral("Discard setup draft"),
+                    QStringLiteral("Delete the saved settings? Existing disk and boot files will not be deleted."),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+                    return;
+                draft.remove(QStringLiteral("setup/draft"));
+                draft.sync();
+                if (draft.status() != QSettings::NoError) {
+                    QMessageBox::warning(&window, QStringLiteral("Setup draft"), QStringLiteral("Could not delete the setup draft."));
+                    return;
+                }
+            } else if (resume.clickedButton() != restore) {
+                return;
+            }
+            if (resume.clickedButton() == restore) {
                 const QUuid savedId(draft.value(prefix + QStringLiteral("id")).toString());
                 if (!savedId.isNull())
                     fresh.id = savedId.toString(QUuid::WithoutBraces);
