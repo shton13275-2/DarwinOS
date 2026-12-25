@@ -193,6 +193,8 @@ public:
                 const QFileInfo info(path);
                 if (!info.isFile() || !info.isReadable())
                     issues.append(label + QStringLiteral(": missing or unreadable file"));
+                else if (info.size() <= 0)
+                    issues.append(label + QStringLiteral(": file is empty"));
                 else if (writable && !info.isWritable())
                     issues.append(label + QStringLiteral(": file is not writable"));
             };
